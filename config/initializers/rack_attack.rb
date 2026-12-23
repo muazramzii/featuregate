@@ -1,6 +1,11 @@
 # Counters live in Rails.cache (Solid Cache), so limits are shared by every web
 # process instead of being per process.
 class Rack::Attack
+  class Counters < SimpleDelegator
+    def increment(...) = ApplicationRecord.quick_transaction { super }
+  end
+  cache.store = Counters.new(Rails.cache)
+
   API_KEY = /\ABearer (fgk_[a-z0-9]{12}_[A-Za-z0-9_-]{43})\z/i
 
   # Counted by a digest of the whole key. Counting by its public prefix would let

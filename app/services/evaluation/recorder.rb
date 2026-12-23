@@ -9,12 +9,13 @@ module Evaluation
       return if known.empty?
 
       share = latency_ms.fdiv(results.size)
-      EvaluationBucket.increment!(known.map do |result|
+      rows = known.map do |result|
         {
           flag_config_id: result.config_id, bucket_start: at.utc.beginning_of_hour, variant_key: result.variation_key.to_s,
           reason: result.reason, count: 1, error_count: result.error? ? 1 : 0, latency_sum_ms: share
         }
-      end)
+      end
+      EvaluationBucket.quick_transaction { EvaluationBucket.increment!(rows) }
     rescue ActiveRecord::ActiveRecordError => error
       # Losing a counter is acceptable. Failing a flag evaluation is not.
       Rails.error.report(error, handled: true, context: { metric: "evaluation_buckets" })
