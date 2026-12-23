@@ -23,7 +23,9 @@ trap 'compose down --volumes --timeout 3 >/dev/null 2>&1' EXIT
 
 if docker run --rm -e SECRET_KEY_BASE=unused featuregate:production ./bin/rails runner 1 >/dev/null 2>&1; then fail "starts without a key pepper"; else pass "refuses to start without a key pepper"; fi
 
-compose up -d --no-build --wait --wait-timeout 120 >/dev/null 2>&1 || fail "containers start"
+# The worker starts after the web container is healthy, so this waits for both.
+# "--wait" is not used: some Compose versions reject services without a health check.
+started="$(compose up -d --no-build 2>&1)" || fail "containers start: $started"
 pass "containers start from an empty database"
 check "ready" "$(curl -s "$url/health/ready")" '{"status":"ok"}'
 check "runs as an unprivileged user" "$(runner web id -u)" 1000

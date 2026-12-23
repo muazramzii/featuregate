@@ -98,6 +98,6 @@ No request failed.
 docker compose stop web worker
 docker compose run --rm web bin/rails db:reset
 docker compose up -d web worker
-docker compose exec -e SCREENSHOT_DIR=/tmp/shots web ruby script/screenshots.rb
+docker compose exec -e SCREENSHOT_DIR=/tmp/shots web bundle exec ruby script/screenshots.rb
 docker compose cp web:/tmp/shots/. docs/screenshots
 ```

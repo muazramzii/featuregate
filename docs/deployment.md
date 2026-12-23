@@ -28,7 +28,7 @@ To see the production image without TLS on your own computer, set `FEATUREGATE_F
 | `FEATUREGATE_PORT` | `3000` | Port on the host |
 | `FEATUREGATE_FORCE_SSL` | `true` | HTTPS redirects, HSTS and secure cookies |
 | `FEATUREGATE_API_RATE_LIMIT` | `6000` | Requests per minute and key |
-| `WEB_CONCURRENCY` | `1` | Web processes. Start with the number of CPU cores. |
+| `WEB_CONCURRENCY` | `0` | Extra web processes. `0` serves everything from one process. For more traffic, start with the number of CPU cores. |
 | `RAILS_MAX_THREADS` | `3` | Threads per web process |
 | `JOB_CONCURRENCY` | `1` | Worker processes |
 | `DB_POOL` | follows the threads | Database connections per process |
