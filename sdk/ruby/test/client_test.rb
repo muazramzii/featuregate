@@ -52,6 +52,7 @@ class ClientTest < Minitest::Test
   KEY = "fgk_test_not-a-real-key"
   ON = { "status" => 200, "body" => { "value" => true, "variation_key" => "on", "reason" => "DEFAULT", "version" => 1 } }.freeze
   DOWN = { "status" => 503, "body" => {} }.freeze
+  ACCEPTED = { "status" => 202, "body" => { "accepted" => 1, "rejected" => 0, "duplicate" => false } }.freeze
 
   def with_server(*answers, **options)
     server = AnswerServer.new(*answers)
@@ -168,7 +169,7 @@ class ClientTest < Minitest::Test
   end
 
   def test_refuses_unsafe_settings
-    [ { base_url: "http://flags.example.com" }, { base_url: "ftp://localhost" }, { base_url: "nonsense" }, { base_url: "https://user:pass@flags.example.com" }, { api_key: " " }, { timeout: 0 } ].each do |options|
+    [ { base_url: "http://flags.example.com" }, { base_url: "ftp://localhost" }, { base_url: "nonsense" }, { base_url: "https://user:pass@flags.example.com" }, { api_key: " " }, { timeout: 0 }, { report_interval: 0 } ].each do |options|
       assert_raises(ArgumentError, options.inspect) { FeatureGate::Client.new(api_key: KEY, base_url: "https://flags.example.com", **options) }
     end
     assert FeatureGate::Client.new(api_key: KEY, base_url: "http://web:3000", allow_http: true)
@@ -182,7 +183,103 @@ class ClientTest < Minitest::Test
     end
   end
 
+  def test_reports_the_documented_totals
+    with_server(ACCEPTED) do |client, server|
+      CONTRACT["report"]["recorded"].each { |variation, ok| client.record("new-checkout", variation, ok: ok) }
+      assert client.flush
+      assert_equal "POST /api/v1/outcomes HTTP/1.1", server.requests.first[:line]
+      assert_match(/\A[A-Za-z0-9_-]{8,64}\z/, server.requests.first[:body]["report_id"])
+      assert_equal CONTRACT["report"]["outcomes"], server.requests.first[:body]["outcomes"]
+    end
+  end
+
+  def test_counts_the_variation_that_evaluate_returned_but_not_a_default
+    with_server(ON, DOWN, DOWN, ACCEPTED) do |client, server|
+      client.record("new-checkout", client.evaluate("new-checkout", default: false), ok: false)
+      client.record("new-checkout", client.evaluate("new-checkout", default: false), ok: false)
+      assert client.flush
+      assert_equal [ outcome(ok: 0, errors: 1) ], server.requests.last[:body]["outcomes"]
+    end
+  end
+
+  def test_sends_the_totals_on_its_own
+    with_server(ACCEPTED, report_interval: 0.05) do |client, server|
+      2.times { client.record("new-checkout", "on", ok: true) }
+      assert_empty server.requests
+      sleep 0.4
+      assert_equal [ [ outcome(ok: 2, errors: 0) ] ], reported(server)
+    end
+  end
+
+  def test_repeats_a_report_under_the_same_id_after_a_failure
+    with_server(DOWN, ACCEPTED, retries: 0) do |client, server|
+      client.record("new-checkout", "on", ok: true)
+      refute client.flush
+      client.record("new-checkout", "on", ok: false)
+      assert client.flush
+      first, again, newer = server.requests.map { |request| request[:body]["report_id"] }
+      assert_equal first, again
+      refute_equal again, newer
+      assert_equal [ [ outcome(ok: 1, errors: 0) ], [ outcome(ok: 0, errors: 1) ] ], reported(server).drop(1)
+    end
+  end
+
+  def test_drops_a_report_the_api_refuses_and_says_so
+    log = StringIO.new
+    with_server({ "status" => 403, "body" => {} }, ACCEPTED, logger: Logger.new(log)) do |client, server|
+      client.record("new-checkout", "on", ok: true)
+      refute client.flush
+      assert client.flush
+      assert_equal 1, server.requests.size
+      assert_match(/results were not reported because the API answered 403/, log.string)
+    end
+  end
+
+  def test_says_when_the_api_does_not_know_a_flag
+    log = StringIO.new
+    with_server({ "status" => 202, "body" => { "accepted" => 0, "rejected" => 1, "duplicate" => false } }, logger: Logger.new(log)) do |client, _|
+      client.record("typo", "on", ok: true)
+      assert client.flush
+      assert_match(/doesn't know 1 of the reported flags/, log.string)
+    end
+  end
+
+  def test_close_sends_what_is_left_in_several_reports_if_needed
+    with_server(ACCEPTED) do |client, server|
+      501.times { |index| client.record("flag-#{index}", "on", ok: true) }
+      client.close
+      assert_equal [ 500, 1 ], reported(server).map(&:size)
+    end
+  end
+
+  def test_counts_results_from_many_threads
+    with_server(ACCEPTED, report_interval: 0.02) do |client, server|
+      Array.new(8) { Thread.new { 500.times { |index| client.record("new-checkout", "on", ok: index.even?) } } }.each(&:join)
+      assert client.flush
+      assert_equal [ 2000, 2000 ], reported(server).flatten.map { |item| item.values_at("ok", "errors") }.transpose.map(&:sum)
+    end
+  end
+
+  def test_a_forked_process_leaves_the_parents_results_to_the_parent
+    skip "this Ruby can't fork" unless Process.respond_to?(:fork)
+    with_server(ON, ACCEPTED) do |client, server|
+      client.boolean("new-checkout", default: false)
+      client.record("new-checkout", "on", ok: true)
+      child = fork do
+        client.record("new-checkout", "off", ok: true)
+        exit!(client.flush)
+      end
+      assert Process.wait2(child).last.success?
+      assert client.flush
+      assert_equal [ [ outcome(variation: "off", ok: 1, errors: 0) ], [ outcome(ok: 1, errors: 0) ] ], reported(server).compact
+    end
+  end
+
   private
+
+  def outcome(ok:, errors:, variation: "on") = { "flag_key" => "new-checkout", "variation_key" => variation, "ok" => ok, "errors" => errors }
+
+  def reported(server) = server.requests.map { |request| request[:body]["outcomes"] }
 
   def measure
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)

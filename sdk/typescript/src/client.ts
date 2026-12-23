@@ -1,4 +1,5 @@
 import { LastKnown } from "./last-known.js";
+import { Reporter } from "./reporter.js";
 import { FeatureGateError, Refused, Transport, Unavailable } from "./transport.js";
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
@@ -33,6 +34,8 @@ export interface ClientOptions {
    * during an outage.
    */
   lastKnownTtlMs?: number;
+  /** Milliseconds between two reports of recorded results. Default 10000. */
+  reportIntervalMs?: number;
   /** Keys, contexts and values are never logged. */
   logger?: Logger;
   /** Permits plain http to hosts other than this machine. */
@@ -58,6 +61,7 @@ const isAnything: Check<Json> = (value): value is Json => value !== undefined;
 export class FeatureGateClient {
   readonly #transport: Transport;
   readonly #lastKnown: LastKnown | undefined;
+  readonly #reporter: Reporter;
   readonly #logger: Logger | undefined;
   readonly #loggedAt = new Map<string, number>();
 
@@ -65,6 +69,7 @@ export class FeatureGateClient {
     this.#transport = new Transport(options);
     this.#lastKnown = options.lastKnownTtlMs ? new LastKnown(options.lastKnownTtlMs) : undefined;
     this.#logger = options.logger;
+    this.#reporter = new Reporter(this.#transport, options.reportIntervalMs ?? 10_000, (error) => this.#log(error, "results were not reported"));
   }
 
   async boolean(key: string, context: Context, defaultValue: boolean): Promise<boolean> {
@@ -104,6 +109,27 @@ export class FeatureGateClient {
     return Object.fromEntries(results);
   }
 
+  /**
+   * Counts whether the code behind a flag worked, for the automatic brake of a
+   * rollout. `served` is what `evaluate` returned, or a variation key. Only
+   * counts, and never throws: the totals are sent in the background.
+   */
+  record(key: string, served: Evaluation<unknown> | string, { ok }: { ok: boolean }): void {
+    const variationKey = typeof served === "string" ? served : served.variationKey;
+    // Without an answer from the API, nobody knows which variation this was.
+    if (variationKey !== null) this.#reporter.record(key, variationKey, ok);
+  }
+
+  /** Sends the recorded results now. Resolves to true if the API took all of them. */
+  flush(): Promise<boolean> {
+    return this.#reporter.flush();
+  }
+
+  /** Sends the results that are left. Call it before the process ends. */
+  async close(): Promise<void> {
+    await this.#reporter.flush();
+  }
+
   async #batch(slice: [string, Json][], context: Context): Promise<Map<unknown, unknown>> {
     const flags = slice.map(([key, defaultValue]) => ({ flag_key: key, default: defaultValue }));
     const { results } = await this.#transport.post("evaluate/batch", { flags, context });
@@ -133,15 +159,16 @@ export class FeatureGateClient {
   }
 
   /** At most one line per kind of problem every 30 seconds, so that an outage does not flood the log. */
-  #log(error: unknown): void {
+  #log(error: unknown, consequence = "using the fallback value"): void {
     if (!this.#logger) return;
-    const kind = error instanceof FeatureGateError ? error.message : error instanceof Error ? error.name : "an unknown error";
+    const cause = error instanceof FeatureGateError ? error.message : error instanceof Error ? error.name : "an unknown error";
+    const kind = `${consequence} because ${cause}`;
     const now = performance.now();
     const last = this.#loggedAt.get(kind);
     if (last !== undefined && now - last < LOG_INTERVAL_MS) return;
     this.#loggedAt.set(kind, now);
     try {
-      this.#logger.warn(`FeatureGate: using the fallback value because ${kind}`);
+      this.#logger.warn(`FeatureGate: ${kind}`);
     } catch {
       // A broken logger must not break an evaluation.
     }

@@ -42,9 +42,9 @@ export class Transport {
     this.#retries = retries;
   }
 
-  async post(path: string, body: unknown): Promise<Record<string, unknown>> {
+  async post(path: string, body: unknown, timeoutMs = this.#timeoutMs): Promise<Record<string, unknown>> {
     const payload = JSON.stringify(body);
-    const deadline = performance.now() + this.#timeoutMs;
+    const deadline = performance.now() + timeoutMs;
     for (let attempt = 0; ; attempt++) {
       try {
         return await this.#send(path, payload, deadline - performance.now());
@@ -78,7 +78,7 @@ export class Transport {
       throw new Unavailable(`the API answered ${response.status}`, Number.isNaN(pause) ? Infinity : pause);
     }
     const parsed = parse(text);
-    if (response.status !== 200) {
+    if (response.status !== 200 && response.status !== 202) {
       const reason = parsed?.["reason"];
       throw new Refused(`the API answered ${response.status}`, typeof reason === "string" ? reason : undefined);
     }

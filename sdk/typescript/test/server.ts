@@ -22,6 +22,7 @@ export interface Received {
 export const KEY = "fgk_test_not-a-real-key";
 export const ON: Answer = { status: 200, body: { value: true, variation_key: "on", reason: "DEFAULT", version: 1 } };
 export const DOWN: Answer = { status: 503, body: {} };
+export const ACCEPTED: Answer = { status: 202, body: { accepted: 1, rejected: 0, duplicate: false } };
 
 /** A real HTTP server on a free port that gives prepared answers in order, and a client for it. */
 export async function start(t: TestContext, answers: Answer[], options: Partial<ClientOptions> = {}) {

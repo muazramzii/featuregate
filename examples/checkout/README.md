@@ -1,6 +1,6 @@
 # Checkout example
 
-A small shop page and a script that ask FeatureGate what to show. Start FeatureGate with its demo workspace first, then get a staging key:
+A small shop page and two scripts that ask FeatureGate what to show. Start FeatureGate with its demo workspace first, then get a staging key:
 
 ```sh
 docker compose exec web bin/rails demo:key
@@ -31,3 +31,17 @@ This evaluates both flags for 200 customers and prints how many got each variati
 ```sh
 docker compose exec -e FEATUREGATE_API_KEY=... web ruby examples/checkout/rollout.rb 200
 ```
+
+## Automatic brake (Ruby SDK)
+
+```sh
+docker compose exec -e FEATUREGATE_API_KEY=... web ruby examples/checkout/brake.rb
+```
+
+This plays a shop whose new recommendations fail for 20% of the customers who get them, and for 1% of everyone else. The demo workspace has a rollout of `recommendations` in staging with a brake that puts everyone back. Open it under **Releases** and watch the numbers arrive. After about a minute the brake stops the rollout, and the script says when nobody gets the feature any more.
+
+Pass another percentage to see how the brake reacts, for example `brake.rb 5`. It gives up after three minutes, and a small difference takes longer than that to be sure about.
+
+The rollout is over after that. To run the script again, plan another one for `recommendations` in staging, with a brake, and run its first step.
+
+The customers and failures are made up. The flag, the reports and the brake are real.

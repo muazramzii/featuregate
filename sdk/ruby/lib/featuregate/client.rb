@@ -1,5 +1,6 @@
 require "json"
 require_relative "last_known"
+require_relative "reporter"
 require_relative "transport"
 require_relative "version"
 
@@ -28,14 +29,16 @@ module FeatureGate
     # last_known_ttl:: seconds to keep using the last answer while the API is
     #                  unreachable. Off by default, because it also delays a kill
     #                  switch by up to that long during an outage
+    # report_interval:: seconds between two reports of recorded results
     # logger::         anything with a warn method. Keys, contexts and values
     #                  are never logged
     # allow_http::     permits plain http to hosts other than this machine
-    def initialize(api_key:, base_url:, timeout: 1.0, retries: 1, last_known_ttl: nil, logger: nil, allow_http: false)
+    def initialize(api_key:, base_url:, timeout: 1.0, retries: 1, last_known_ttl: nil, report_interval: 10, logger: nil, allow_http: false)
       raise ArgumentError, "api_key is missing" if api_key.to_s.strip.empty?
 
       @transport = Transport.new(api_key: api_key, base_url: base_url, timeout: timeout, retries: retries, allow_http: allow_http)
       @last_known = LastKnown.new(ttl: last_known_ttl) if last_known_ttl
+      @reporter = Reporter.new(transport: @transport, interval: report_interval, on_problem: ->(error) { log(error, "results were not reported") })
       @logger = logger
       @logged_at = {}
     end
@@ -68,7 +71,25 @@ module FeatureGate
       end
     end
 
-    def close = @transport.close
+    # Counts whether the code behind a flag worked, for the automatic brake of a
+    # rollout. `served` is the Result of evaluate, or a variation key. Only counts,
+    # and never raises: a background thread sends the totals.
+    def record(key, served, ok:)
+      variation_key = served.is_a?(Result) ? served.variation_key : served
+      # Without an answer from the API, nobody knows which variation this was.
+      @reporter.record(key, variation_key, ok) if variation_key
+      nil
+    end
+
+    # Sends the recorded results now. True if the API took all of them.
+    def flush = @reporter.flush
+
+    # Sends the results that are left and closes the connections. Call it before
+    # the process ends.
+    def close
+      @reporter.close
+      @transport.close
+    end
 
     def inspect = "#<#{self.class.name} #{@transport.base_url}>"
 
@@ -105,15 +126,17 @@ module FeatureGate
 
     # At most one line per kind of problem every 30 seconds, so that an outage
     # does not flood the log.
-    def log(error)
+    def log(error, consequence = "using the fallback value")
       return if @logger.nil?
 
-      kind = error.is_a?(Error) ? error.message : error.class.name
+      kind = "#{consequence} because #{error.is_a?(Error) ? error.message : error.class.name}"
       now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       return if @logged_at[kind] && now - @logged_at[kind] < LOG_INTERVAL
 
       @logged_at[kind] = now
-      @logger.warn("FeatureGate: using the fallback value because #{kind}")
+      @logger.warn("FeatureGate: #{kind}")
+    rescue StandardError
+      nil # A broken logger must not break an evaluation.
     end
   end
 end

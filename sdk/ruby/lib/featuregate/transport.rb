@@ -10,7 +10,7 @@ module FeatureGate
   # The API could not be asked, or could not answer.
   class Unavailable < Error; end
 
-  # The API answered, but not with an evaluation.
+  # The API answered, but not with what was asked for.
   class InvalidResponse < Error; end
 
   # The API turned the request down. Trying again would not help.
@@ -44,13 +44,12 @@ module FeatureGate
       @api_key = api_key
       @timeout = timeout
       @retries = retries
-      @idle = []
       @lock = Mutex.new
     end
 
-    def post(path, body)
+    def post(path, body, timeout: @timeout)
       payload = JSON.generate(body)
-      deadline = now + @timeout
+      deadline = now + timeout
       attempt = 0
       begin
         attempt += 1
@@ -65,7 +64,7 @@ module FeatureGate
     end
 
     def close
-      @lock.synchronize { @idle.shift(@idle.size) }.each(&:finish)
+      @lock.synchronize { idle.shift(idle.size) }.each(&:finish)
     end
 
     private
@@ -118,7 +117,7 @@ module FeatureGate
       rescue JSON::ParserError
         nil
       end
-      unless status == 200
+      unless [ 200, 202 ].include?(status)
         reason = parsed["reason"] if parsed.is_a?(Hash) && parsed["reason"].is_a?(String)
         raise Refused.new("the API answered #{status}", reason: reason)
       end
@@ -128,7 +127,7 @@ module FeatureGate
     end
 
     def checkout(deadline)
-      connection = @lock.synchronize { @idle.pop } || Net::HTTP.new(@uri.hostname, @uri.port).tap do |http|
+      connection = @lock.synchronize { idle.pop } || Net::HTTP.new(@uri.hostname, @uri.port).tap do |http|
         http.use_ssl = @uri.is_a?(URI::HTTPS)
         http.max_retries = 0
         http.keep_alive_timeout = 5
@@ -140,7 +139,14 @@ module FeatureGate
     end
 
     def checkin(connection)
-      @lock.synchronize { @idle.push(connection) } if connection.started?
+      @lock.synchronize { idle.push(connection) } if connection.started?
+    end
+
+    # Two processes must not talk on the same connection, so a forked process
+    # opens its own.
+    def idle
+      @idle, @pid = [], Process.pid if @pid != Process.pid
+      @idle
     end
 
     def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)

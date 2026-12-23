@@ -1,6 +1,10 @@
 {
   "description": "Answers the evaluation API can give and what every SDK has to make of them. Both SDKs run these cases against a local HTTP server.",
   "request": { "flag_key": "new-checkout", "context": { "targeting_key": "demo-123", "plan": "pro" }, "default": false },
+  "report": {
+    "recorded": [ [ "on", true ], [ "off", true ], [ "on", false ], [ "on", true ] ],
+    "outcomes": [ { "flag_key": "new-checkout", "variation_key": "on", "ok": 2, "errors": 1 }, { "flag_key": "new-checkout", "variation_key": "off", "ok": 1, "errors": 0 } ]
+  },
   "cases": [
     { "name": "an on value", "method": "boolean", "default": false, "answers": [ { "status": 200, "body": { "value": true, "variation_key": "on", "reason": "ROLLOUT", "version": 3 } } ], "expect": { "value": true, "variation_key": "on", "reason": "ROLLOUT", "version": 3, "source": "api", "requests": 1 } },
     { "name": "an off value", "method": "boolean", "default": true, "answers": [ { "status": 200, "body": { "value": false, "variation_key": "off", "reason": "OFF", "version": 4 } } ], "expect": { "value": false, "variation_key": "off", "reason": "OFF", "version": 4, "source": "api", "requests": 1 } },

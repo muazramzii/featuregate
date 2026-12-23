@@ -33,6 +33,26 @@ client.evaluate_all({ "new-checkout" => false, "checkout-button" => "control" },
 
 Create one client when your application starts and share it between threads.
 
+## Report results
+
+The automatic brake of a rollout compares how often each variation fails. Tell it what happened:
+
+```ruby
+served = client.evaluate("new-checkout", default: false, context: context)
+ok = served.value ? new_checkout : old_checkout
+client.record("new-checkout", served, ok: ok)
+
+at_exit { client.close } # sends what is left
+```
+
+- Record both variations. Without the old one there is nothing to compare with.
+- Record what the flag can break, such as a failed payment. A customer who types a wrong card number isn't a failure of your code.
+- `record` only counts. A background thread sends the totals every `report_interval` seconds, so your request doesn't wait.
+- Nothing is recorded when you got your own default, because then nobody knows which variation it was.
+- `flush` sends at once and returns `true` if the API took everything. If the API can't be reached, a report is tried again for a minute and then dropped with a warning.
+- After a fork, each process reports its own results.
+- The key needs the `events` scope.
+
 ## Settings
 
 | Setting | Default | Meaning |
@@ -40,7 +60,8 @@ Create one client when your application starts and share it between threads.
 | `timeout` | `1.0` | Seconds for one evaluation, including its retry |
 | `retries` | `1` | Extra attempts after connection problems, 429 and 5xx answers |
 | `last_known_ttl` | off | Seconds to keep using the last answer while the API can't be reached |
-| `logger` | none | Receives a warning when a fallback is used, at most one per kind of problem every 30 seconds |
+| `report_interval` | `10` | Seconds between two reports of recorded results |
+| `logger` | none | Receives a warning when a fallback is used or results can't be reported, at most one per kind of problem every 30 seconds |
 | `allow_http` | `false` | Permits plain http to hosts other than this machine |
 
 ## When something goes wrong
