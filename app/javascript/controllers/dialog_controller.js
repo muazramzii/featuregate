@@ -24,4 +24,10 @@ export default class extends Controller {
   backdrop(event) {
     if (event.target === this.dialogTarget) this.close()
   }
+
+  // A live update must not touch a dialog somebody is typing in. Losing the open
+  // attribute without a close() would also leave the whole page inert.
+  keep(event) {
+    if (event.target === this.dialogTarget && this.dialogTarget.open) event.preventDefault()
+  }
 }

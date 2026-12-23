@@ -38,5 +38,12 @@ module FeatureGate
     config.action_mailer.logger = nil
 
     config.x.api_rate_limit = Integer(ENV.fetch("FEATUREGATE_API_RATE_LIMIT", 6000))
+
+    # Devise finishes setting up Warden when the routes load. Rails loads them
+    # lazily outside production, which would leave the first request without
+    # sign-in support. This has to come after the hooks that add engine routes.
+    initializer "featuregate.load_routes", after: :set_routes_reloader_hook do |app|
+      app.routes_reloader.execute_unless_loaded
+    end
   end
 end

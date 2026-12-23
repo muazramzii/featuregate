@@ -35,7 +35,3 @@ end
 Rails.application.config.to_prepare do
   [ Devise::SessionsController, Devise::PasswordsController ].each { |controller| controller.layout "auth" }
 end
-
-# Devise finishes setting up Warden when the routes load. Rails loads them lazily
-# outside production, which would leave the first request without sign-in support.
-Rails.application.config.after_initialize { Rails.application.routes_reloader.execute_unless_loaded }

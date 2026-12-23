@@ -1,7 +1,7 @@
 <header class="flex flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-2 sm:px-6">
   <div class="lg:hidden" data-controller="dialog">
     <button type="button" class="btn btn-quiet btn-icon" data-action="dialog#open" aria-label="Open navigation"><%= icon :menu %></button>
-    <dialog class="drawer" data-dialog-target="dialog" data-action="click->dialog#backdrop" aria-label="Navigation">
+    <dialog class="drawer" data-dialog-target="dialog" data-action="click->dialog#backdrop turbo:before-morph-element->dialog#keep" aria-label="Navigation">
       <div class="flex h-full flex-col overflow-y-auto">
         <button type="button" class="btn btn-quiet btn-icon mb-2 self-end" data-action="dialog#close" aria-label="Close navigation"><%= icon :close %></button>
         <%= render "layouts/navigation" %>

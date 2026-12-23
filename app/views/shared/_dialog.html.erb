@@ -1,7 +1,7 @@
 <%# locals: (title:, button:, button_class: "btn", button_icon: nil, disabled: false, button_label: nil) %>
 <div data-controller="dialog" class="contents">
   <%= tag.button type: "button", class: button_class, data: { action: "dialog#open" }, disabled: disabled, "aria-label": button_label do %><%= icon(button_icon) if button_icon %><%= button %><% end %>
-  <dialog class="dialog" data-dialog-target="dialog" data-action="click->dialog#backdrop" aria-label="<%= title %>">
+  <dialog class="dialog" data-dialog-target="dialog" data-action="click->dialog#backdrop turbo:submit-end->dialog#close turbo:before-morph-element->dialog#keep" aria-label="<%= title %>">
     <div class="flex items-center justify-between gap-4 border-b border-line px-4 py-3">
       <h2><%= title %></h2>
       <button type="button" class="btn btn-quiet btn-icon" data-action="dialog#close" aria-label="Close"><%= icon :close %></button>
