@@ -1,5 +1,5 @@
 <% if @open_plan %>
-  <div class="notice mb-4"><%= icon :releases %><p class="grow"><%= link_to "Rollout of #{rollout_variation(@open_plan)}", rollout_plan_path(@open_plan), class: "link" %> <%= @open_plan.active? ? "is running" : "is waiting for approval" %>. Any other change to this flag here closes it.</p><%= state_badge(@open_plan.state) %></div>
+  <div class="notice mb-4"><%= icon :releases %><p class="grow"><%= link_to "A rollout in #{pluralize(@open_plan.rollout_steps.size, "step")}", rollout_plan_path(@open_plan), class: "link" %> <%= @open_plan.active? ? "is running" : "is waiting for approval" %>. Any other change to this flag here closes it.</p><%= state_badge(@open_plan.state) %></div>
 <% end %>
 <% @open_requests.each do |request| %>
   <div class="notice mb-4"><%= icon :clock %><p class="grow"><%= link_to "Change request by #{request.requester.name}", change_request_path(request), class: "link" %>: <%= request.reason %></p><%= state_badge(request.state) %></div>
