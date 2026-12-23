@@ -232,7 +232,10 @@
   .notice-bad { background: var(--bad-soft); border-color: transparent; color: var(--bad); }
 
   /* Tables */
-  .table-wrap { overflow-x: auto; }
+  /* Wide content scrolls inside its own box, never the page: grid items may
+     shrink, and visually hidden labels stay inside the scrolling table. */
+  .grid > * { min-width: 0; }
+  .table-wrap { position: relative; overflow-x: auto; }
   .table { width: 100%; border-collapse: collapse; text-align: left; }
   .table th { padding: 0.5rem 1rem; font-size: 0.8125rem; font-weight: 500; color: var(--ink-3); white-space: nowrap; border-bottom: 1px solid var(--line); }
   .table td { padding: 0.625rem 1rem; border-bottom: 1px solid var(--line); vertical-align: top; }

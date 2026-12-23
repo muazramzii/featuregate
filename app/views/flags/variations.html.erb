@@ -9,7 +9,7 @@
         <% @flag.flag_variations.each do |variation| %>
           <tr>
             <td><span class="flex items-center gap-1.5"><span class="swatch <%= variation_slot(@flag, variation.key) %>"></span><code class="font-semibold"><%= variation.key %></code></span><span class="text-ink-2"><%= variation.name %></span><% if variation.archived_at %> <%= badge "Removed" %><% end %></td>
-            <td class="max-w-md"><code class="break-all"><%= JSON.generate(variation.value) %></code></td>
+            <td class="min-w-28 max-w-md"><code class="break-all"><%= JSON.generate(variation.value) %></code></td>
             <td class="text-ink-2"><%= @served[variation.key].to_sentence.presence || "Nowhere" %></td>
             <% if editable %>
               <td class="text-right">

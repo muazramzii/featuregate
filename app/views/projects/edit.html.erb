@@ -15,14 +15,14 @@
 
   <section class="panel">
     <div class="panel-head"><h2>Environments</h2></div>
-    <table class="table">
+    <div class="table-wrap"><table class="table">
       <thead><tr><th scope="col">Name</th><th scope="col">Key</th><th scope="col">How changes are made</th></tr></thead>
       <tbody>
         <% @project.environments.reject(&:new_record?).sort_by { |item| Environment::KINDS.index(item.kind) }.each do |environment| %>
           <tr><td><%= environment_badge(environment) %></td><td><code><%= environment.key %></code></td><td class="text-ink-2"><%= environment.production? ? "Through an approved request" : "Directly" %></td></tr>
         <% end %>
       </tbody>
-    </table>
+    </table></div>
     <%= form_with url: environments_project_path(key: @project.key), scope: :environment, class: "grid gap-3 border-t border-line p-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end" do |form| %>
       <div><%= form.label :name, "New environment", class: "label" %><%= form.text_field :name, class: "input", required: true, maxlength: 120 %></div>
       <div><%= form.label :key, "Key", class: "label" %><%= form.text_field :key, class: "input font-mono", required: true, maxlength: 64 %></div>
