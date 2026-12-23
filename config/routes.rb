@@ -71,6 +71,7 @@ Rails.application.routes.draw do
           post :archive
           post :restore
         end
+        resource :copy, only: %i[show create], controller: "flag_copies"
       end
 
       resources :segments, param: :key, except: :destroy do

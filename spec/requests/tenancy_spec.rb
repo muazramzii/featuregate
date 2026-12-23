@@ -28,7 +28,7 @@ RSpec.describe "Tenant isolation" do
 
       controller = route.defaults[:controller]
       path = route.path.spec.to_s.delete_suffix("(.:format)")
-      values = { "org_slug" => slug, "project_key" => project_key, "env_key" => "production", "variation_key" => "a", "number" => "1", "page" => "quickstart", "id" => ids[controller],
+      values = { "org_slug" => slug, "project_key" => project_key, "env_key" => "production", "variation_key" => "a", "number" => "1", "page" => "quickstart", "id" => ids[controller], "flag_key" => their_flag.key,
         "key" => { "flags" => their_flag.key, "segments" => records[:segment].key, "projects" => project_key }[controller] }
       [ route.verb.downcase, path.gsub(/:(\w+)/) { values.fetch(Regexp.last_match(1)) } ]
     end.uniq

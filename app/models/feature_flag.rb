@@ -49,6 +49,11 @@ class FeatureFlag < ApplicationRecord
     flag_configs.find_by!(environment_id: environment.id)
   end
 
+  # From development to production, the way a change normally travels.
+  def configs_in_order
+    flag_configs.includes(:environment, :current_version).sort_by { |config| [ Environment::KINDS.index(config.environment.kind), config.environment_id ] }
+  end
+
   private
 
   def tags_are_short

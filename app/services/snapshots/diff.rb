@@ -18,7 +18,7 @@ module Snapshots
       @entries ||= [
         entry("Flag", state(@before), state(@after)),
         entry("Default rollout", Describer.default(@before), Describer.default(@after)),
-        entry("Variation without a targeting key", @before["default_variation"], @after["default_variation"]),
+        keyless_entry,
         entry("Variation when off", @before["off_variation"], @after["off_variation"]),
         *variation_entries, *rule_entries, order_entry, salt_entry
       ].compact
@@ -35,6 +35,13 @@ module Snapshots
     end
 
     def state(snapshot) = snapshot["enabled"] ? "On" : "Off"
+
+    # Without a percentage split this is the default itself, which is listed above.
+    def keyless_entry
+      return if @before["default_weights"].nil? && @after["default_weights"].nil?
+
+      entry("Variation without a targeting key", @before["default_variation"], @after["default_variation"])
+    end
 
     def variation_entries
       before = @before["variations"].to_h { |item| [ item["key"], JSON.generate(item["value"]) ] }

@@ -41,7 +41,11 @@ class Release
   def title
     return "Rollout in #{record.rollout_steps.size} #{'step'.pluralize(record.rollout_steps.size)}" if rollout?
 
-    record.kind == "rollback" ? "Rollback" : "Configuration change"
+    case record.kind
+    when "rollback" then "Rollback"
+    when "copy" then "Change copied from #{record.source_version.flag_config.environment.name}"
+    else "Configuration change"
+    end
   end
 
   def author = rollout? ? record.created_by : record.requester

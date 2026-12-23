@@ -5,6 +5,8 @@ class ChangeRequest < ApplicationRecord
   belongs_to :flag_config
   belongs_to :base_version, class_name: "FlagVersion"
   belongs_to :applied_version, class_name: "FlagVersion", optional: true
+  # Only for a copy: the version it was taken from in another environment.
+  belongs_to :source_version, class_name: "FlagVersion", optional: true
   belongs_to :requester, class_name: "User"
   belongs_to :reviewer, class_name: "User", optional: true
 
@@ -20,6 +22,9 @@ class ChangeRequest < ApplicationRecord
   STATES.each { |name| define_method(:"#{name}?") { state == name } }
 
   def open? = OPEN_STATES.include?(state)
+
+  # "Staging version 7", or nil when this is not a copy.
+  def origin = source_version && "#{source_version.flag_config.environment.name} version #{source_version.version_number}"
 
   def intact? = Snapshots::Checksum.of(proposed_snapshot) == proposed_checksum
 end

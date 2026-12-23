@@ -1,4 +1,6 @@
 class FlagsController < ProjectController
+  include OpenWork
+
   before_action :load_flag, except: %i[index new create]
 
   def index
@@ -36,7 +38,7 @@ class FlagsController < ProjectController
     load_open_work
     @versions = @config.flag_versions.includes(:created_by).order(version_number: :desc).limit(5)
     @summary = Analytics::Summary.new(current_environment, range: Analytics::Range.find("24h"), config: @config)
-    @configs = @flag.flag_configs.includes(:environment, :current_version).sort_by { |config| Environment::KINDS.index(config.environment.kind) }
+    @configs = @flag.configs_in_order
   end
 
   def edit
@@ -150,6 +152,7 @@ class FlagsController < ProjectController
     authorize @flag, :show?
     @version = @config.flag_versions.find_by!(version_number: params[:number].to_s.to_i)
     @previous = @config.flag_versions.find_by(version_number: @version.version_number - 1)
+    @copied_from = ChangeRequest.find_by(applied_version: @version)&.source_version
   end
 
   def rollback
@@ -190,11 +193,6 @@ class FlagsController < ProjectController
   def load_flag
     @flag = current_project.feature_flags.includes(:flag_variations, :owner).find_by!(key: params[:key])
     @config = @flag.config_for(current_environment)
-  end
-
-  def load_open_work
-    @open_requests = @config.change_requests.open.includes(:requester).order(id: :desc).to_a
-    @open_plan = @config.rollout_plans.open.includes(:rollout_steps, :created_by).first
   end
 
   def flag_params = params.expect(flag: %i[name description lifecycle owner_id tag_list])

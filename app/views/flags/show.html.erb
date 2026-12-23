@@ -48,7 +48,7 @@
 
   <div class="grid grid-cols-1 gap-5">
     <section class="panel">
-      <div class="panel-head"><h2>Every environment</h2></div>
+      <div class="panel-head"><h2>Every environment</h2><% if @configs.many? %><%= link_to "Compare", flag_copy_path(flag_key: @flag.key), class: "link" %><% end %></div>
       <ul class="rows">
         <% @configs.each do |config| %>
           <li class="flex items-center justify-between gap-3 px-4 py-2.5">

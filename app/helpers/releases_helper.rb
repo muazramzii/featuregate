@@ -1,6 +1,6 @@
 module ReleasesHelper
   KIND_LABELS = { "initial" => "Created", "edit" => "Edited", "approved_change" => "Approved change", "rollout_step" => "Rollout step",
-    "brake" => "Automatic brake", "kill_switch" => "Kill switch", "rollback" => "Rollback" }.freeze
+    "brake" => "Automatic brake", "kill_switch" => "Kill switch", "rollback" => "Rollback", "copy" => "Copied from another environment" }.freeze
 
   REASONS = {
     "OFF" => "The flag is off, so its off variation is served.",
@@ -14,6 +14,29 @@ module ReleasesHelper
 
   def kind_label(kind) = KIND_LABELS.fetch(kind)
 
+  COPY_LABELS = { "state" => "On or off", "default" => "Default", "off" => "Variation when off", "order" => "Rule order" }.freeze
+
+  def copy_label(difference)
+    COPY_LABELS.fetch(difference.key) { difference.entries.map(&:label).find { |label| label.start_with?("Rule ") } }
+  end
+
+  # Why a difference is not ticked from the start.
+  def copy_hint(difference, from:, to:)
+    if difference.removal?
+      "#{from} doesn't have this rule. Tick it to remove the rule from #{to}."
+    elsif difference.key == "state"
+      "Not ticked for you, because this turns the flag #{difference.entries.first.after.downcase} in #{to}."
+    elsif difference.key == "default" && @open_plan
+      "Not ticked for you, because a rollout is already changing this."
+    end
+  end
+
+  # "Staging version 7", linked to that version.
+  def origin_link(version, flag)
+    environment = version.flag_config.environment
+    link_to "#{environment.name} version #{version.version_number}", version_flag_path(env_key: environment.key, key: flag.key, number: version.version_number), class: "link"
+  end
+
   def reason_text(reason) = REASONS.fetch(reason, reason)
 
   def release_path(release)
@@ -26,7 +49,8 @@ module ReleasesHelper
     area, verb = action.split(".", 2)
     { "flag_config.kill_switch" => "Kill switch used", "flag_config.edit" => "Configuration edited", "flag_config.approved_change" => "Approved change applied",
       "flag_config.rollout_step" => "Rollout step applied", "flag_config.brake" => "Configuration put back by the brake",
-      "rollout_plan.paused" => "Rollout plan stopped by the brake", "rollout_plan.reverted" => "Rollout plan put back by the brake", "flag_config.rollback" => "Configuration rolled back" }
+      "rollout_plan.paused" => "Rollout plan stopped by the brake", "rollout_plan.reverted" => "Rollout plan put back by the brake", "flag_config.rollback" => "Configuration rolled back",
+      "flag_config.copy" => "Configuration copied from another environment" }
       .fetch(action) { "#{area.humanize} #{verb.to_s.humanize.downcase}" }.sub("Api key", "API key")
   end
 

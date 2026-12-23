@@ -1,0 +1,78 @@
+<% from, to = @source.environment.name, current_environment.name %>
+<% page_title "Copy #{@flag.key} from #{from} to #{to}" %>
+<% editable = policy(@config).change? && !@flag.archived? && !current_project.archived? %>
+<% production = current_environment.production? %>
+<%= render "flags/header", tab: nil %>
+<%= render "flags/open_work" %>
+<div class="grid items-start gap-5 lg:grid-cols-3">
+  <section class="panel lg:col-span-2">
+    <div class="panel-head">
+      <div>
+        <h2><%= editable ? "Copy from #{from} to #{to}" : "#{from} compared with #{to}" %></h2>
+        <p class="hint">− is <%= to %> now. + is what <%= from %> has.</p>
+      </div>
+      <% if @sources.many? %>
+        <nav class="flex flex-wrap gap-x-3" aria-label="Copy from">
+          <% @sources.each do |config| %>
+            <%= link_to config.environment.name, flag_copy_path(flag_key: @flag.key, from: config.environment.key), class: config == @source ? "font-semibold" : "link", "aria-current": ("true" if config == @source) %>
+          <% end %>
+        </nav>
+      <% end %>
+    </div>
+    <% if @copy.differences.empty? %>
+      <div class="empty"><strong>Nothing to copy</strong><p>This flag already serves the same in <%= from %> and <%= to %>.</p></div>
+    <% elsif editable %>
+      <%= form_with url: flag_copy_path(flag_key: @flag.key, from: @source.environment.key) do |form| %>
+        <%= hidden_field_tag :base_version_id, @config.current_version_id, id: nil %>
+        <%= hidden_field_tag :source_version_id, @source.current_version_id, id: nil %>
+        <% if @problems.present? %><div class="p-4 pb-0"><%= problem_list @problems, title: "Nothing was copied" %></div><% end %>
+        <fieldset>
+          <legend class="sr-only">Differences to copy</legend>
+          <ul class="rows">
+            <% @copy.differences.each do |difference| %>
+              <li class="flex gap-3 px-4 py-3">
+                <% id = "copy_#{difference.key.tr(':', '_')}" %>
+                <% hint = copy_hint(difference, from: from, to: to) %>
+                <%= check_box_tag "copy[]", difference.key, @picks.include?(difference.key), id: id, class: "check", "aria-describedby": ("#{id}_hint" if hint) %>
+                <div class="min-w-0 grow">
+                  <%= label_tag id, copy_label(difference), class: "font-semibold" %>
+                  <% if hint %><p class="hint" id="<%= id %>_hint"><%= hint %></p><% end %>
+                  <div class="mt-1"><%= render "shared/diff", entries: difference.entries, labels: difference.entries.many? %></div>
+                </div>
+              </li>
+            <% end %>
+          </ul>
+        </fieldset>
+        <div class="grid gap-4 border-t border-line p-4">
+          <p class="text-ink-2">Everything you leave out stays as it is in <%= to %>. Percentages keep <%= to %>'s own assignment, so nobody is reshuffled.</p>
+          <%= render "shared/reason", form: form, id: "copy_reason", value: @reason, required: production, label: production ? "Why now?" : "Why now? (optional)",
+                hint: production ? "The reviewer sees this next to the exact differences." : nil %>
+          <div class="flex flex-wrap gap-2">
+            <%= form.button production ? "Submit for review" : "Copy and serve now", name: nil, class: "btn btn-primary" %>
+            <%= link_to "Cancel", flag_path(key: @flag.key), class: "btn" %>
+          </div>
+        </div>
+      <% end %>
+    <% else %>
+      <ul class="rows">
+        <% @copy.differences.each do |difference| %>
+          <li class="px-4 py-3">
+            <h3><%= copy_label(difference) %></h3>
+            <div class="mt-1"><%= render "shared/diff", entries: difference.entries, labels: difference.entries.many? %></div>
+          </li>
+        <% end %>
+      </ul>
+      <p class="border-t border-line p-4 text-ink-2"><%= policy(@config).change? ? "An archived flag can't be changed." : "Your role can't change #{to}." %></p>
+    <% end %>
+  </section>
+
+  <section class="panel">
+    <% version = @source.current_version %>
+    <div class="panel-head"><h2>What <%= from %> serves</h2><%= on_off(@source.enabled) %></div>
+    <div class="panel-body">
+      <p class="mb-4 text-ink-2"><%= link_to "Version #{version.version_number}", version_flag_path(env_key: @source.environment.key, key: @flag.key, number: version.version_number), class: "link" %> by <%= version.author_name %>, live <%= time_ago(version.created_at) %>.</p>
+      <%= render "flags/serving", snapshot: @source.snapshot %>
+      <p class="mt-4 text-ink-2">While off: <code><%= @source.snapshot["off_variation"] %></code></p>
+    </div>
+  </section>
+</div>

@@ -31,7 +31,10 @@ RSpec.describe "Permissions over HTTP" do
         "create a segment" => ->(role) { post "#{environment_path_for(workspace, :staging)}/segments", params: { segment: { key: "seg-#{role.tr('_', '-')}", name: "S" }, conditions: { "0" => { attribute: "plan", operator: "equals", value: "pro", value_type: "text" } } } }
       },
       %w[owner admin developer qa] => { "edit staging" => ->(_) { toggle.call(:staging, staging) } },
-      %w[owner admin developer release_manager] => { "propose a production change" => ->(_) { toggle.call(:production, production) } },
+      %w[owner admin developer release_manager] => {
+        "propose a production change" => ->(_) { toggle.call(:production, production) },
+        "copy to production" => ->(_) { post flag_url(:production, "copy"), params: { from: "staging", copy: %w[state], reason: "Try" } }
+      },
       %w[owner admin developer qa release_manager] => { "test a context" => ->(_) { post flag_url(:production, "preview"), params: { context: "{}" } } },
       %w[owner release_manager] => {
         "use the kill switch" => lambda { |_|

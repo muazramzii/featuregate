@@ -113,12 +113,13 @@ class DemoWorkspace
       flag("search-ranking", "Search ranking", type: "json", tags: %w[search], description: "Parameters for product search.",
         variations: [ [ "semantic", "Semantic", { "algorithm" => "semantic", "boost" => 1.4 } ], [ "baseline", "Baseline", { "algorithm" => "keyword", "boost" => 1.0 } ] ])
     end
-    at(9.days) { edit(ranking, :staging, :developer, "Compare the results with the baseline") { |snapshot| snapshot.merge("enabled" => true, "rules" => [ rule("Beta testers", in_segment(@beta), "semantic") ]) } }
-    at(5.hours) do
-      propose(ranking, "Beta testers asked for better search. Everyone else stays on the baseline.") do |snapshot|
-        snapshot.merge("enabled" => true, "rules" => [ rule("Beta testers", [ in_segment(@beta), attribute("country", "not_in", %w[DE FR]) ], "semantic") ])
+    at(9.days) do
+      edit(ranking, :staging, :developer, "Compare the results with the baseline") do |snapshot|
+        snapshot.merge("enabled" => true, "rules" => [ rule("Test accounts", attribute("targeting_key", "in", %w[test-search-1 test-search-2]), "semantic"), rule("Beta testers", in_segment(@beta), "semantic") ])
       end
     end
+    # Everything that was tried in staging, except the rule for the test accounts.
+    at(5.hours) { copy_to_production(ranking, %w[state rule:beta-testers], "Beta testers asked for better search. Everyone else stays on the baseline.") }
 
     saved = at(14.days) { flag("saved-carts", "Saved carts", tags: %w[checkout], description: "Keep a cart for signed-in customers across devices.") }
     at(13.days) { edit(saved, :staging, :qa, "Start testing") { |snapshot| on(snapshot) } }
@@ -202,6 +203,11 @@ class DemoWorkspace
   def propose(flag, reason, &)
     target = config(flag, :production)
     Releases::ChangeRequestWorkflow.propose!(config: target, membership: member(:developer), base_version_id: target.current_version_id, reason: reason, &)
+  end
+
+  def copy_to_production(flag, picks, reason)
+    copy = Flags::EnvironmentCopy.new(source: config(flag, :staging), target: config(flag, :production))
+    copy.call(membership: member(:developer), picks: picks, reason: reason, source_version_id: copy.source.current_version_id, base_version_id: copy.target.current_version_id)
   end
 
   # Proposed by a developer, then approved and applied by the release manager.

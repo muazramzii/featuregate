@@ -107,11 +107,11 @@ RSpec.describe "Web security" do
     flag = workspace.flag
     sign_in owner
     version = [ workspace.config(flag, :staging).current_version_id ]
-    { "toggle" => { enabled: "true" }, "kill" => {}, "rollback" => { number: [ 1 ] }, "archive" => { confirmation: [ flag.key ] } }.each do |action, values|
-      post "#{base}/flags/#{flag.key}/#{action}", params: { base_version_id: version, reason: [ "x" ], **values }
+    { "toggle" => { enabled: "true" }, "kill" => {}, "rollback" => { number: [ 1 ] }, "copy" => { copy: %w[state] }, "archive" => { confirmation: [ flag.key ] } }.each do |action, values|
+      post "#{base}/flags/#{flag.key}/#{action}", params: { base_version_id: version, source_version_id: version, reason: [ "x" ], **values }
       expect(response.status).to be < 500, "#{action}: #{response.status}"
     end
-    [ "#{base}/flags?page[]=2", "#{workspace_path_for(workspace)}/audit-log?q[]=x&page[a]=1" ].each do |path|
+    [ "#{base}/flags?page[]=2", "#{base}/flags/#{flag.key}/copy?from[]=development", "#{workspace_path_for(workspace)}/audit-log?q[]=x&page[a]=1" ].each do |path|
       get path
       expect(response).to have_http_status(:ok), path
     end

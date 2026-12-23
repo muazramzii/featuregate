@@ -5,7 +5,7 @@
   <% end %>
   <%= nav_link "Projects", projects_path, :projects, active: controller_name == "projects" %>
   <% if nav_project %>
-    <%= nav_link "Feature Flags", flags_path, :flags, active: controller_name == "flags" %>
+    <%= nav_link "Feature Flags", flags_path, :flags, active: controller_name.in?(%w[flags flag_copies]) %>
     <%= nav_link "Segments", segments_path, :segments, active: controller_name == "segments" %>
     <%= nav_link "Releases", releases_path, :releases, active: controller_name.in?(%w[releases change_requests rollout_plans]), count: Release.awaiting_count(nav_project) %>
     <%= nav_link "Analytics", analytics_path, :analytics, active: controller_name == "analytics" %>

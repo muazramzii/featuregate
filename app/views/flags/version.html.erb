@@ -6,6 +6,7 @@
     <h2 class="text-lg!">Version <%= @version.version_number %> in <%= current_environment.name %><% if current %> <%= badge "Current", tone: "accent" %><% end %></h2>
     <p class="text-ink-2"><%= kind_label(@version.change_kind) %> by <%= @version.author_name %>, <%= time_tag_utc(@version.created_at) %></p>
     <% if @version.reason.present? %><p class="mt-1"><%= @version.reason %></p><% end %>
+    <% if @copied_from %><p class="mt-1 text-ink-2">Copied from <%= origin_link(@copied_from, @flag) %>.</p><% end %>
   </div>
   <% if !current && policy(@config).change? && !@flag.archived? %>
     <%= render "shared/dialog", title: "Go back to version #{@version.version_number}", button: "Go back to this version", button_icon: :undo do %>

@@ -32,7 +32,7 @@
 <% if @request.pending? && @request.requester_id == current_user.id %>
   <div class="notice notice-warn mb-4"><%= icon :clock %><p>Waiting for an owner or release manager other than you. Nobody can approve their own change.</p></div>
 <% elsif @request.stale? %>
-  <div class="notice notice-warn mb-4"><%= icon :alert %><p>The flag changed after this was written, so it can't be used any more. <%= link_to "Start again from the current version", targeting_flag_path(key: @request.feature_flag.key), class: "underline" %></p></div>
+  <div class="notice notice-warn mb-4"><%= icon :alert %><p>The flag changed after this was written, so it can't be used any more. <% if @request.source_version %><%= link_to "Compare again", flag_copy_path(flag_key: @request.feature_flag.key, from: @request.source_version.flag_config.environment.key), class: "underline" %><% else %><%= link_to "Start again from the current version", targeting_flag_path(key: @request.feature_flag.key), class: "underline" %><% end %></p></div>
 <% end %>
 <div class="grid items-start gap-5 lg:grid-cols-3">
   <div class="grid grid-cols-1 min-w-0 gap-5 lg:col-span-2">
@@ -53,6 +53,10 @@
     <section class="panel panel-body">
       <h2>Reason</h2>
       <p class="mt-1 whitespace-pre-line text-ink-2"><%= @request.reason %></p>
+      <% if (origin = @request.source_version) %>
+        <p class="mt-3">Copied from <%= origin_link(origin, @flag) %>, live there <%= time_ago(origin.created_at) %>.</p>
+        <% if @request.open? && origin.id != origin.flag_config.current_version_id %><p class="mt-1 text-warn"><%= origin.flag_config.environment.name %> has changed since. This request still holds the version above.</p><% end %>
+      <% end %>
       <% if @request.reviewer %><p class="mt-3"><span class="font-semibold"><%= @request.reviewer.name %></span> reviewed it <%= time_ago(@request.reviewed_at) %>.</p><% end %>
       <% if @request.review_note.present? %><p class="text-ink-2"><%= @request.review_note %></p><% end %>
       <% if @request.applied_version %><p class="mt-3"><%= link_to "Applied as version #{@request.applied_version.version_number}", version_flag_path(key: @flag.key, number: @request.applied_version.version_number), class: "link" %></p><% end %>

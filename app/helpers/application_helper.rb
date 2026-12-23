@@ -20,6 +20,7 @@ module ApplicationHelper
     case [ controller_name, action_name ]
     in [ "change_requests" | "rollout_plans" | "releases", _ ] then releases_path(env_key: environment.key)
     in [ "flags", "version" | "rollback" ] then history_flag_path(env_key: environment.key, key: @flag.key)
+    in [ "flag_copies", _ ] then flag_copy_path(env_key: environment.key, flag_key: @flag.key)
     in [ "flags", "update_targeting" ] then targeting_flag_path(env_key: environment.key, key: @flag.key)
     in [ "api_keys", _ ] then api_keys_path(env_key: environment.key)
     in [ "flags" | "segments" => name, "create" ] then url_for(controller: name, action: "new", env_key: environment.key)

@@ -51,6 +51,7 @@ RSpec.describe "Database constraints" do
   it "freezes a submitted proposal and separates requester from reviewer" do
     request = Releases::ChangeRequestWorkflow.propose!(config: config, membership: workspace.member("developer"), base_version_id: config.current_version_id, reason: "x") { |s| s.merge("enabled" => true) }
     refused(ActiveRecord::StatementInvalid, /cannot be edited/) { sql("UPDATE change_requests SET proposed_snapshot = '{}' WHERE id = ?", request.id) }
+    refused(ActiveRecord::StatementInvalid, /cannot be edited/) { sql("UPDATE change_requests SET kind = 'copy', source_version_id = base_version_id WHERE id = ?", request.id) }
     refused(ActiveRecord::CheckViolation, /separation_of_duties/) { sql("UPDATE change_requests SET reviewer_id = requester_id WHERE id = ?", request.id) }
     refused(ActiveRecord::CheckViolation, /reviewed_states/) { sql("UPDATE change_requests SET state = 'approved' WHERE id = ?", request.id) }
     refused(ActiveRecord::CheckViolation, /applied_state/) { sql("UPDATE change_requests SET state = 'applied', reviewer_id = ?, reviewed_at = now() WHERE id = ?", workspace.user("owner").id, request.id) }

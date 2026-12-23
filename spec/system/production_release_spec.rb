@@ -122,6 +122,29 @@ RSpec.describe "Releasing to production in the browser" do
     end
   end
 
+  it "takes a flag from staging to production, without the rule for test accounts" do
+    rules = [ rule("Test accounts", condition("targeting_key", "in", %w[qa-1]), { "variation" => "on" }), rule("Beta", condition("plan", "equals", "beta"), { "variation" => "on" }) ]
+    workspace.configure(workspace.config(flag, :staging), enabled: true, rules: rules)
+    as(developer) do
+      visit "#{environment_path_for(workspace, :staging)}/flags/#{flag.key}"
+      click_link "Copy to Production"
+      expect(page).to have_unchecked_field("On or off")
+      check "On or off"
+      uncheck 'Rule "Test accounts"'
+      fill_in "Why now?", with: "Tested in staging for a week"
+      click_button "Submit for review"
+      expect(page).to have_text("Copied from Staging version 2")
+    end
+    as(manager) do
+      visit "#{base}/changes/#{ChangeRequest.sole.id}"
+      expect(page).to have_no_text("Test accounts")
+      in_dialog("Approve") { click_button "Approve change" }
+      in_dialog("Apply to Production") { click_button "Apply now" }
+      expect(page).to have_link("Applied as version 2")
+    end
+    expect(config.reload.snapshot).to include("enabled" => true, "rules" => rules.last(1))
+  end
+
   it "keeps the typed changes when someone else saved first" do
     staging = workspace.config(flag, :staging)
     as(developer) do

@@ -29,7 +29,7 @@ RSpec.shared_examples "every dashboard page opens" do |role_name|
     root = "/w/meranti-labs/p/storefront/#{environment.key}"
     pages = [ root, "#{root}/flags", "#{root}/segments", "#{root}/analytics", "#{root}/analytics?range=30d", "#{root}/api-keys" ]
     pages += ReleasesController::VIEWS.keys.map { |view| "#{root}/releases?view=#{view}" }
-    flags.each { |flag| pages += [ "", "/targeting", "/variations", "/history", "/history/1", "/analytics" ].map { |tab| "#{root}/flags/#{flag.key}#{tab}" } }
+    flags.each { |flag| pages += [ "", "/targeting", "/variations", "/history", "/history/1", "/analytics", "/copy" ].map { |tab| "#{root}/flags/#{flag.key}#{tab}" } }
     pages += project.segments.map { |segment| "#{root}/segments/#{segment.key}" }
     { ChangeRequest => "changes", RolloutPlan => "rollouts" }.each do |model, path|
       pages += model.joins(:flag_config).where(flag_configs: { environment_id: environment.id }).map { |record| "#{root}/#{path}/#{record.id}" }

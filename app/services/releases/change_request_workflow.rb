@@ -3,7 +3,7 @@ module Releases
   # as the other ways out. Each step locks the config first, then the request,
   # in the same order as ConfigWriter.
   class ChangeRequestWorkflow
-    def self.propose!(config:, membership:, base_version_id:, reason:, kind: "change", submit: true)
+    def self.propose!(config:, membership:, base_version_id:, reason:, kind: "change", submit: true, source_version: nil)
       Pundit.authorize(membership, config, :propose?)
       FlagConfig.transaction do
         config.lock!
@@ -16,7 +16,7 @@ module Releases
         raise DomainError::InvalidState, "Nothing to propose: this matches the current configuration." if checksum == config.current_version.checksum
 
         request = config.change_requests.create!(base_version_id: base_version_id, proposed_snapshot: snapshot, proposed_checksum: checksum,
-          kind: kind, requester: membership.user, reason: reason.to_s.strip, state: submit ? "pending" : "draft",
+          kind: kind, source_version: source_version, requester: membership.user, reason: reason.to_s.strip, state: submit ? "pending" : "draft",
           submitted_at: submit ? Time.current : nil)
         new(request, membership).send(:audit, submit ? "change_request.submitted" : "change_request.drafted")
         request
@@ -92,7 +92,8 @@ module Releases
         reason: note.presence || @request.reason, project: config.project, environment: config.environment,
         label: "#{config.feature_flag.key} (#{config.environment.key})",
         after: { "state" => @request.state, "base_version" => @request.base_version.version_number,
-                 "changes" => Snapshots::Diff.new(@request.base_version.snapshot, @request.proposed_snapshot).entries.map(&:label) })
+                 "changes" => Snapshots::Diff.new(@request.base_version.snapshot, @request.proposed_snapshot).entries.map(&:label),
+                 "copied_from" => @request.origin }.compact)
     end
   end
 end

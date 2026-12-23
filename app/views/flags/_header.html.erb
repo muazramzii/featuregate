@@ -1,4 +1,5 @@
 <%# locals: (tab:) %>
+<% next_config = @flag.configs_in_order.find { |config| Environment::KINDS.index(config.environment.kind) > Environment::KINDS.index(current_environment.kind) } %>
 <% can_change = policy(@config).change? && !@flag.archived? && !current_project.archived? %>
 <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
   <div class="min-w-0">
@@ -12,6 +13,9 @@
     </p>
   </div>
   <div class="flex flex-wrap gap-2">
+    <% if next_config && policy(next_config).change? && !@flag.archived? && !current_project.archived? %>
+      <%= link_to flag_copy_path(env_key: next_config.environment.key, flag_key: @flag.key, from: current_environment.key), class: "btn" do %><%= icon :copy %>Copy to <%= next_config.environment.name %><% end %>
+    <% end %>
     <% if can_change %>
       <% verb = @config.enabled ? "off" : "on" %>
       <% button = current_environment.production? ? "Propose turning #{verb}" : "Turn #{verb}" %>

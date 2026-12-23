@@ -10,7 +10,7 @@ class ReleasePage
   def records
     @records ||= begin
       rows = @page.records
-      found = { "ChangeRequest" => load(ChangeRequest, rows, :requester), "RolloutPlan" => load(RolloutPlan, rows, :created_by, :rollout_steps) }
+      found = { "ChangeRequest" => load(ChangeRequest, rows, :requester, { source_version: { flag_config: :environment } }), "RolloutPlan" => load(RolloutPlan, rows, :created_by, :rollout_steps) }
       rows.map { |row| Release.new(found.fetch(row.record_type).fetch(row.record_id)) }
     end
   end

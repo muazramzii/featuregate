@@ -37,7 +37,9 @@ BEGIN
     OR NEW.proposed_checksum IS DISTINCT FROM OLD.proposed_checksum
     OR NEW.base_version_id IS DISTINCT FROM OLD.base_version_id
     OR NEW.flag_config_id IS DISTINCT FROM OLD.flag_config_id
-    OR NEW.requester_id IS DISTINCT FROM OLD.requester_id) THEN
+    OR NEW.requester_id IS DISTINCT FROM OLD.requester_id
+    OR NEW.kind IS DISTINCT FROM OLD.kind
+    OR NEW.source_version_id IS DISTINCT FROM OLD.source_version_id) THEN
     RAISE EXCEPTION 'a submitted change request cannot be edited' USING ERRCODE = 'integrity_constraint_violation';
   END IF;
   RETURN NEW;
@@ -202,8 +204,10 @@ CREATE TABLE public.change_requests (
     applied_version_id bigint,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    source_version_id bigint,
     CONSTRAINT change_requests_applied_state_consistent CHECK ((((state)::text = 'applied'::text) = ((applied_at IS NOT NULL) AND (applied_version_id IS NOT NULL)))),
-    CONSTRAINT change_requests_kind_check CHECK (((kind)::text = ANY (ARRAY[('change'::character varying)::text, ('rollback'::character varying)::text]))),
+    CONSTRAINT change_requests_copy_has_source CHECK ((((kind)::text = 'copy'::text) = (source_version_id IS NOT NULL))),
+    CONSTRAINT change_requests_kind_check CHECK (((kind)::text = ANY ((ARRAY['change'::character varying, 'rollback'::character varying, 'copy'::character varying])::text[]))),
     CONSTRAINT change_requests_reviewed_states_have_reviewer CHECK ((((state)::text <> ALL (ARRAY[('approved'::character varying)::text, ('applied'::character varying)::text, ('rejected'::character varying)::text])) OR ((reviewer_id IS NOT NULL) AND (reviewed_at IS NOT NULL)))),
     CONSTRAINT change_requests_separation_of_duties CHECK (((reviewer_id IS NULL) OR (reviewer_id <> requester_id))),
     CONSTRAINT change_requests_state_check CHECK (((state)::text = ANY (ARRAY[('draft'::character varying)::text, ('pending'::character varying)::text, ('approved'::character varying)::text, ('rejected'::character varying)::text, ('applied'::character varying)::text, ('cancelled'::character varying)::text, ('stale'::character varying)::text])))
@@ -2067,6 +2071,13 @@ CREATE INDEX index_change_requests_on_reviewer_id ON public.change_requests USIN
 
 
 --
+-- Name: index_change_requests_on_source_version_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_change_requests_on_source_version_id ON public.change_requests USING btree (source_version_id);
+
+
+--
 -- Name: index_change_requests_on_state_and_created_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2949,6 +2960,14 @@ ALTER TABLE ONLY public.solid_queue_scheduled_executions
 
 
 --
+-- Name: change_requests fk_rails_c920444f5a; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.change_requests
+    ADD CONSTRAINT fk_rails_c920444f5a FOREIGN KEY (source_version_id) REFERENCES public.flag_versions(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: environments fk_rails_d1c8c1da6a; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3027,6 +3046,7 @@ ALTER TABLE ONLY public.rollout_plans
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224000002'),
 ('20261224000001'),
 ('20261223000006'),
 ('20261223000005'),
