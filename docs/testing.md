@@ -39,8 +39,8 @@ From 23 December 2026, on a Windows 11 laptop with Docker Desktop.
 
 | Check | Result |
 | --- | --- |
-| `bin/test` | 268 examples, 0 failures, about 3 minutes with 7 processes |
-| `rubocop` | 218 files, no offenses |
+| `bin/test` | 292 examples, 0 failures, about 3 minutes with 7 processes |
+| `rubocop` | 224 files, no offenses |
 | `brakeman` | 0 warnings, 0 errors |
 | `bundler-audit`, `importmap audit`, `npm audit` | No known vulnerable packages on that day |
 | Ruby SDK | 37 tests and 5 integration tests, 0 failures |
@@ -54,14 +54,14 @@ The same checks run in GitHub Actions on each push, see `.github/workflows/ci.ym
 
 | Folder | Covers |
 | --- | --- |
-| `spec/services` | Every operator, missing attributes, rule order, fixed hash vectors, 0% and 100%, stable cohorts, invalid weights, pinned segments, release state machines, the rule of the brake and what it does, workspace rules |
+| `spec/services` | Every operator, missing attributes, rule order, fixed hash vectors, 0% and 100%, stable cohorts, invalid weights, pinned segments, release state machines, copies between environments (including 300 random pairs of rule lists), the rule of the brake and what it does, workspace rules |
 | `spec/database` | Unique rules, composite foreign keys, append-only history, frozen proposals, refused self-approval, all written past the models with SQL |
 | `spec/concurrency` | Real parallel connections: competing edits, two people applying, duplicate job delivery, kill switch against rollout step, brake against rollout step, two owners demoting each other, counters, outbox |
 | `spec/policies` | Every role against every action |
 | `spec/requests` | Sign-in, permissions, tenant isolation for every route, CSRF, script injection, secrets in pages and logs, the API and its throttling, every page of the demo workspace for all six roles |
 | `spec/requests/api/openapi_spec.rb` | Real API answers checked against `docs/api/openapi.yaml` |
 | `spec/jobs` | Retries, late and repeated jobs, recovery of the outbox |
-| `spec/system` | Real Chromium: sign-up to first flag, invitation, typed variations, targeting editor, approval by a second person, rollout, a stop by the brake on an open page, kill switch, rollback, live updates, keyboard use, both themes with measured contrast, phone layout |
+| `spec/system` | Real Chromium: sign-up to first flag, invitation, typed variations, targeting editor, approval by a second person, copying from staging to production, rollout, a stop by the brake on an open page, kill switch, rollback, live updates, keyboard use, both themes with measured contrast, phone layout |
 
 The bucketing vectors in `spec/fixtures/bucketing_vectors.json` come from a separate JavaScript implementation (`script/generate_bucketing_vectors.mjs`). If the Ruby code ever hashed differently, customers would silently switch groups, and this is the test that would notice.
 

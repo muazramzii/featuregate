@@ -23,7 +23,7 @@ FeatureGate separates the two:
 | Flags | Boolean, text, number and JSON flags with immutable variations, tags, owners, archive and restore |
 | Environments | Development, staging and production per project, each with its own configuration and keys |
 | Targeting | Ordered rules with typed conditions, reusable versioned segments, percentage splits, a tester that explains each decision |
-| Releases | Change requests with exact differences, second-person approval, scheduled or manual rollout steps |
+| Releases | Change requests with exact differences, second-person approval, copying from staging to production, scheduled or manual rollout steps |
 | Safety | Automatic brake for rollouts, kill switch with a mandatory reason, rollback as a new version, stale changes refused with HTTP 409 |
 | API and SDKs | Single and batch evaluation, deduplicated telemetry and results, Ruby and TypeScript server SDKs, OpenAPI description |
 | Insight | Evaluations per hour, variation and reason, configuration changes marked on a flag's chart, flags that may be finished, searchable audit log |
@@ -66,7 +66,7 @@ They exist in development only. All of them use the password `meranti-demo-only`
 | `hafiz@meranti.example` | QA | Editing staging only |
 | `tom@meranti.example` | Viewer | Reading only |
 
-To see the whole release flow, sign in as Priya, change the targeting of a production flag, then sign in as Mei Lin in a private window and approve it under **Releases**.
+To see the whole release flow, sign in as Priya, open `express-shipping` in staging and press **Copy to Production**. Then sign in as Mei Lin in a private window and approve the request under **Releases**.
 
 ## Use it from an application
 
@@ -106,6 +106,14 @@ await client.boolean("new-checkout", { targeting_key: "customer-42" }, false);
 An SDK call never raises because FeatureGate is slow or down. It waits at most one second including one retry, then returns the default you passed. Both SDKs are for servers: a key can evaluate every flag in its environment, so it doesn't belong in a web page or mobile app. They pass the same [contract cases](sdk/contract/cases.json) and aren't published to a package registry.
 
 [`examples/checkout`](examples/checkout/README.md) is a small shop page and two scripts that use them. The full API is described in [docs/api/openapi.yaml](docs/api/openapi.yaml).
+
+## From staging to production
+
+![The differences between staging and production, each with a checkbox](docs/screenshots/11-copy-to-production.png)
+
+What was tested in staging doesn't have to be typed in again. **Copy to Production** lists every difference between the two environments. You tick what should go along, for example the new rule but not the one for test accounts, and the result becomes a change request that a second person approves. The request links to the exact staging version it came from.
+
+Two things never travel by accident. Turning the flag on or off, and removing a rule that only production has, are listed but not ticked. Production also keeps its own salt, so customers inside a percentage stay on the side they are on. The rules are in [docs/workflows.md](docs/workflows.md#copying-between-environments).
 
 ## Automatic brake
 
@@ -168,7 +176,7 @@ One Rails application, one database, two processes. Jobs, cache and live updates
 
 ```mermaid
 flowchart TD
-  edit[Developer edits targeting] --> propose[Change request with a frozen copy and its checksum]
+  edit[Developer edits production, or copies from staging] --> propose[Change request with a frozen copy and its checksum]
   propose --> review{A second person reviews}
   review -- rejects --> rejected[Rejected, with a note]
   review -- approves --> approved[Approved]
@@ -276,6 +284,7 @@ The suite covers the evaluator, database constraints, concurrent edits, permissi
 - SDKs ask the server for each evaluation. There is no streaming and no local rule evaluation. An optional last-known cache can serve an older value while the API can't be reached.
 - The SDKs send results only when your code records them, and no evaluation events. The events endpoint is there for applications that want it.
 - There is no management API: flags are changed in the dashboard.
+- Copying between environments works for one flag at a time.
 - One PostgreSQL server and one region. High availability is the operator's job.
 - The audit log can't be edited through the application, but someone with administrator access to the database can still change it.
 - No single sign-on and no two-factor sign-in yet.

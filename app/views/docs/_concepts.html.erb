@@ -13,6 +13,9 @@
 <p>A rule remembers the version of the segment it was set up with. Editing a segment doesn't change live flags. Open each flag's Targeting and pick the new version, which goes through review in production like any other change.</p>
 <h2>Production</h2>
 <p>Every production change is a request with a fixed copy of the new configuration. Nobody can approve their own. If the flag changes in the meantime, the request is out of date and can't be applied. Only the kill switch skips review, and it always asks for a reason.</p>
+<h2>Copying between environments</h2>
+<p>“Copy to Production” on a flag lists what differs from staging. Tick what should go along, and the result is submitted for review. Turning the flag on or off, and removing a rule that only production has, are never ticked for you.</p>
+<p>Percentages are copied, but not the people: each environment has its own salt, so 10% in production are not the same people as 10% in staging. Copying doesn't change who they are.</p>
 <h2>The automatic brake</h2>
 <p>A rollout can stop itself. Your app reports how often each variation worked or failed, and every 30 seconds FeatureGate compares the variation being rolled out with the one it replaces, since the last step and over the last 30 minutes. It stops the rollout when all of this is true:</p>
 <ul>

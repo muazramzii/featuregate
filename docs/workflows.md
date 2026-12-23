@@ -77,6 +77,25 @@ stateDiagram-v2
 - Approving and applying are separate, so an approved change can wait for the right moment.
 - Any other change to the flag in that environment puts open requests out of date.
 
+### Copying between environments
+
+A flag's page has a **Copy to** button for the next environment: from development to staging, and from staging to production. **Compare** opens the same page for any two environments. Everyone in the workspace can compare. Copying needs permission to change the target.
+
+| Difference | Ticked at first | What a copy does |
+| --- | --- | --- |
+| A rule that is new or changed | Yes | Takes the rule as it is in the source |
+| A rule that only the target has | No | Removes it from the target |
+| Default variation or percentages | Yes, unless a rollout is open in the target | Takes the source's default |
+| Variation when off, rule order | Yes | Takes the source's |
+| On or off | No | Turns the flag on or off in the target |
+
+- What isn't ticked stays as it is in the target. A rule that is left out keeps its place.
+- Rules that were typed in twice are matched by their name, so they show up as one changed rule.
+- The target keeps its own salt. The people inside 10% in production are not the ones inside 10% in staging, and a copy doesn't change who they are.
+- In production, a copy is a change request. In other environments it is live immediately.
+- The request keeps the source version. If the source changes afterwards, the request page says so, and the request still holds what was copied.
+- If either environment changes while the page is open, the answer is HTTP 409 with the differences as they are now.
+
 ## Staged rollouts
 
 A plan raises one variation in up to ten steps, for example 10%, 50% and 100%. Each step is larger than the one before it and can have a time. The flag has to be on.

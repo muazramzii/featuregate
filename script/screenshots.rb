@@ -90,6 +90,10 @@ if $PROGRAM_NAME == __FILE__
     50.times { browser.at_css("#preview_result code") ? break : sleep(0.1) }
     browser.execute("document.activeElement.blur()")
   end
+  developer.shoot("11-copy-to-production", "#{production}/flags/express-shipping/copy?from=staging") do |browser|
+    browser.at_css("#copy_reason").focus.type("The couriers now deliver everywhere. Tested in staging for a month.")
+    browser.execute("document.activeElement.blur()")
+  end
   developer.close
 
   owner = Camera.new(account: "aisyah")

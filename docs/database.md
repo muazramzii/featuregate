@@ -34,7 +34,7 @@ Every table has an `id`. "Times" means `created_at` and `updated_at`.
 
 | Table | Columns | Rules |
 | --- | --- | --- |
-| `change_requests` | `flag_config_id`, `base_version_id`, `proposed_snapshot` JSONB, `proposed_checksum`, `kind`, `state`, `requester_id`, `reviewer_id`, `reason`, `review_note`, `submitted_at`, `reviewed_at`, `applied_at`, `applied_version_id`, times | Reviewer differs from requester. Reviewed states have a reviewer. The proposal is frozen once submitted. Base and applied version belong to the same configuration. |
+| `change_requests` | `flag_config_id`, `base_version_id`, `proposed_snapshot` JSONB, `proposed_checksum`, `kind`, `source_version_id`, `state`, `requester_id`, `reviewer_id`, `reason`, `review_note`, `submitted_at`, `reviewed_at`, `applied_at`, `applied_version_id`, times | Reviewer differs from requester. Reviewed states have a reviewer. The proposal is frozen once submitted. Base and applied version belong to the same configuration. A copy, and only a copy, names the version it was taken from. |
 | `rollout_plans` | `flag_config_id`, `expected_version_id`, `target_variation`, `state`, `created_by_id`, `reviewer_id`, `reason`, `stop_reason`, `brake_action`, `brake_max_increase`, `brake_min_outcomes`, `brake_evidence` JSONB, `reviewed_at`, `paused_at`, `resumed_at`, `completed_at`, `cancelled_at`, times | One open plan per configuration. Reviewer differs from author. The three brake settings are all set or all empty, and within their limits. Only a plan with a brake can be paused. |
 | `rollout_steps` | `rollout_plan_id`, `sequence`, `scheduled_at`, `weights` JSONB, `state`, `applied_version_id`, `applied_at`, times | Sequence unique in the plan. An applied step names its version and time. |
 
@@ -100,6 +100,8 @@ erDiagram
     bigint base_version_id FK
     jsonb proposed_snapshot
     varchar proposed_checksum
+    varchar kind
+    bigint source_version_id FK
     varchar state
     bigint requester_id FK
     bigint reviewer_id FK
@@ -237,4 +239,5 @@ A purge is the only way the application deletes audit events. It needs an owner,
 | `environments.kind` next to `production` | Staging and development have different permissions |
 | Reviewer columns on `rollout_plans` | A production plan is approved as a whole |
 | Brake columns on `rollout_plans`, and `outcome_buckets` | Added after the plan, for the automatic brake |
+| `change_requests.source_version_id` | Added after the plan, for copies between environments |
 | Label, reason, project and environment on `audit_events` | Events stay readable and filterable after their subject changes |

@@ -13,7 +13,7 @@ SH
 <p>You get <code>"value": false</code> with the reason <code>OFF</code>. Turn the flag on in staging and send the same request again to see it change.</p>
 <h2>4. Release it</h2>
 <ol>
-  <li>In production, change the flag's Targeting and submit it for review.</li>
+  <li>On the flag in staging, press “Copy to Production”, tick what should go along and submit it for review. You can also edit the Targeting in production directly.</li>
   <li>An owner or release manager other than you reads the exact differences, approves them and applies the change.</li>
   <li>Plan a rollout to raise the percentage in steps, by hand or on a schedule. If your app <%= link_to "reports results", docs_page_path(page: "sdks", anchor: "results"), class: "link" %>, the rollout can stop itself.</li>
   <li>If something goes wrong, the kill switch turns the flag off without review.</li>

@@ -74,7 +74,7 @@ Flags that don't exist, and flags of archived projects, answer with the caller's
 
 ## A change, step by step
 
-Direct edits, approved requests, rollout steps, rollbacks and the kill switch all go through `Flags::ConfigWriter`:
+Direct edits, copies, approved requests, rollout steps, rollbacks and the kill switch all go through `Flags::ConfigWriter`:
 
 ```mermaid
 sequenceDiagram
@@ -98,6 +98,12 @@ sequenceDiagram
 ```
 
 The order of locks is always configuration first, then the request or plan. Two people pressing buttons at the same time wait for each other instead of deadlocking.
+
+## How a copy is put together
+
+`Flags::EnvironmentCopy` gets two configurations of one flag and splits what differs into separate pieces: on or off, default, off variation, each rule, and the order of the rules. A piece counts as a difference if copying it alone would change the target. The page and the copy therefore use the same function and can't disagree.
+
+The result is an ordinary snapshot. It goes to `Releases::ChangeRequestWorkflow` in production and to `Flags::ConfigWriter` elsewhere, so review, version checks and audit work as for any other change. The source isn't locked: versions never change, so it is enough to compare the version the person was looking at with the current one.
 
 ## How the brake decides
 
