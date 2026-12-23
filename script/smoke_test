@@ -1,0 +1,64 @@
+#!/bin/bash
+# Starts the production image with throwaway secrets and an empty database,
+# checks that it works, restores a backup of it, and removes everything again.
+#
+#   docker build --target production -t featuregate:production .
+#   bash script/smoke_test
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export MSYS_NO_PATHCONV=1 COMPOSE_DISABLE_ENV_FILE=1
+
+export FEATUREGATE_PORT="${SMOKE_PORT:-3900}" FEATUREGATE_FORCE_SSL=true FEATUREGATE_HOST=flags.example.test
+SECRET_KEY_BASE="$(openssl rand -hex 64)"; FEATUREGATE_API_KEY_PEPPER="$(openssl rand -hex 64)"; POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+export SECRET_KEY_BASE FEATUREGATE_API_KEY_PEPPER POSTGRES_PASSWORD
+url="http://127.0.0.1:$FEATUREGATE_PORT"
+compose() { docker compose -p featuregate-smoke -f compose.production.yaml "$@"; }
+runner() { compose exec -T "$@"; }
+sql() { runner db psql -U featuregate -d "${2:-featuregate}" -Atc "$1"; }
+pass() { echo "ok    $1"; }
+fail() { echo "FAIL  $1"; compose logs --tail 40 web worker; exit 1; }
+check() { if [ "$2" == "$3" ]; then pass "$1"; else fail "$1: expected '$3', got '$2'"; fi; }
+status() { curl -s -o /dev/null -w '%{http_code}' -H "Host: $FEATUREGATE_HOST" "$@"; }
+trap 'compose down --volumes --timeout 3 >/dev/null 2>&1' EXIT
+
+if docker run --rm -e SECRET_KEY_BASE=unused featuregate:production ./bin/rails runner 1 >/dev/null 2>&1; then fail "starts without a key pepper"; else pass "refuses to start without a key pepper"; fi
+
+compose up -d --no-build --wait --wait-timeout 120 >/dev/null 2>&1 || fail "containers start"
+pass "containers start from an empty database"
+check "ready" "$(curl -s "$url/health/ready")" '{"status":"ok"}'
+check "runs as an unprivileged user" "$(runner web id -u)" 1000
+check "image has no compiler" "$(runner web sh -c 'command -v gcc || echo none')" none
+check "unknown host names are refused" "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example' "$url/sign-in")" 403
+
+page="$(curl -s -i -H "Host: $FEATUREGATE_HOST" "$url/sign-in")"
+for header in strict-transport-security content-security-policy x-content-type-options referrer-policy; do grep -qi "^$header:" <<<"$page" || fail "$header header"; done
+pass "security headers are set"
+grep -i '^set-cookie:' <<<"$page" | grep -qi 'secure' && grep -i '^set-cookie:' <<<"$page" | grep -qi 'httponly' || fail "session cookie flags"
+pass "the session cookie is Secure and HttpOnly"
+asset="$(grep -oE '/assets/tailwind-[a-z0-9]+\.css' <<<"$page" | head -1)"
+check "styles are compiled" "$(status "$url$asset")" 200
+check "demo data is not loaded" "$(sql 'SELECT count(*) FROM users')" 0
+
+runner -e FEATUREGATE_SEED_DEMO=1 -e DEMO_PASSWORD="$(openssl rand -hex 16)" web ./bin/rails db:seed >/dev/null || fail "seeds"
+token="$(runner web ./bin/rails runner 'environment = Environment.joins(:project).find_by!(key: "staging", projects: { key: "storefront" }); puts Workspaces::ApiKeys.new(environment.organization.memberships.owners.first).issue!(environment: environment, name: "Smoke test", scopes: ApiKey::SCOPES).last' | tr -d '\r' | tail -1)"
+evaluate() { curl -s -H "Host: $FEATUREGATE_HOST" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' "$@" "$url/api/v1/evaluate"; }
+check "evaluates a flag" "$(evaluate -d '{"flag_key":"saved-carts","context":{"targeting_key":"a"},"default":false}' | grep -oE '"value":(true|false)')" '"value":true'
+check "wrong keys are refused" "$(status -X POST -H 'Authorization: Bearer nope' "$url/api/v1/evaluate")" 401
+head -c 300000 /dev/zero | tr '\0' 'a' > tmp/smoke-body
+check "large bodies are refused" "$(evaluate -o /dev/null -w '%{http_code}' --data-binary @tmp/smoke-body)" 413
+check "large bodies without a length are refused" "$(evaluate -o /dev/null -w '%{http_code}' -H 'Transfer-Encoding: chunked' --data-binary @tmp/smoke-body)" 413
+rm -f tmp/smoke-body
+
+runner web ./bin/rails runner 'config = FlagConfig.joins(:environment, :feature_flag).find_by!(environments: { key: "staging" }, feature_flags: { key: "saved-carts" })
+  Flags::ConfigWriter.new(config).commit(expected_version_id: config.current_version_id, kind: "edit", actor: User.first, reason: "Smoke test") { |snapshot| snapshot.merge("enabled" => false) }' || fail "change a flag"
+check "a change counts from the next request on" "$(evaluate -d '{"flag_key":"saved-carts","context":{"targeting_key":"a"},"default":true}' | grep -oE '"value":(true|false)')" '"value":false'
+delivered="SELECT processed_at IS NOT NULL FROM outbox_events ORDER BY id DESC LIMIT 1"
+for _ in $(seq 30); do [ "$(sql "$delivered")" == t ] && break; sleep 1; done
+check "the worker delivers the change" "$(sql "$delivered")" t
+check "the worker sends heartbeats" "$(sql "SELECT count(DISTINCT kind) >= 3 FROM solid_queue_processes WHERE last_heartbeat_at > now() - interval '2 minutes'")" t
+if compose logs web worker | grep -qF "$token"; then fail "the key is in the logs"; else pass "the key is not in the logs"; fi
+
+runner db sh -c 'createdb -U featuregate restored && pg_dump -U featuregate -Fc featuregate | pg_restore -U featuregate -d restored --exit-on-error' || fail "restore"
+count='SELECT (SELECT count(*) FROM flag_versions) || $$/$$ || (SELECT count(*) FROM audit_events) || $$/$$ || (SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal)'
+check "a backup restores completely" "$(sql "$count" restored)" "$(sql "$count")"
+echo "All checks passed."

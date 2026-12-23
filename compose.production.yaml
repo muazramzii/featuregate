@@ -1,0 +1,66 @@
+# Runs the production image on one host. Put a proxy that terminates TLS in
+# front of it. Settings come from .env, see .env.example and docs/deployment.md.
+#
+#   docker compose -f compose.production.yaml up -d --build
+name: featuregate-production
+
+x-app: &app
+  image: featuregate:${FEATUREGATE_VERSION:-production}
+  restart: unless-stopped
+  cap_drop: [ ALL ]
+  security_opt: [ "no-new-privileges:true" ]
+  environment:
+    DATABASE_URL: postgres://featuregate:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/featuregate
+    SECRET_KEY_BASE: ${SECRET_KEY_BASE:?Set SECRET_KEY_BASE in .env}
+    FEATUREGATE_API_KEY_PEPPER: ${FEATUREGATE_API_KEY_PEPPER:?Set FEATUREGATE_API_KEY_PEPPER in .env}
+    FEATUREGATE_HOST: ${FEATUREGATE_HOST:-localhost}
+    FEATUREGATE_FORCE_SSL: ${FEATUREGATE_FORCE_SSL:-true}
+    FEATUREGATE_API_RATE_LIMIT: ${FEATUREGATE_API_RATE_LIMIT:-6000}
+    WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}
+    RAILS_MAX_THREADS: ${RAILS_MAX_THREADS:-3}
+    SMTP_ADDRESS: ${SMTP_ADDRESS:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USERNAME: ${SMTP_USERNAME:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    MAIL_FROM: ${MAIL_FROM:-FeatureGate <no-reply@featuregate.example>}
+
+services:
+  db:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: featuregate
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: featuregate
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U featuregate -d featuregate" ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Migrates the database before it starts serving.
+  web:
+    <<: *app
+    build:
+      context: .
+      target: production
+      args:
+        DEBIAN_MIRROR: ${DEBIAN_MIRROR:-deb.debian.org}
+    ports:
+      - "127.0.0.1:${FEATUREGATE_PORT:-3000}:3000"
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Scheduled rollouts, live updates and clean-up. It has no HTTP port, so its
+  # health shows in the heartbeats in the database: see docs/deployment.md.
+  worker:
+    <<: *app
+    command: [ "./bin/jobs", "start" ]
+    healthcheck: { disable: true }
+    depends_on:
+      web: { condition: service_healthy }
+
+volumes:
+  postgres:
