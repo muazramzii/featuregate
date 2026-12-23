@@ -1,0 +1,166 @@
+require "rails_helper"
+
+RSpec.describe "Release workflows over HTTP" do
+  let(:workspace) { TestWorkspace.new }
+  let(:flag) { workspace.flag }
+  let(:config) { workspace.config(flag, :production) }
+  let(:base) { environment_path_for(workspace, :production) }
+  let(:flag_url) { "#{base}/flags/#{flag.key}" }
+
+  def as(role) = sign_in(workspace.user(role))
+
+  def targeting(**overrides)
+    { enabled: "true", off_variation: "off", default_variation: "off", default_mode: "rollout", default_weights: { on: "12.5", off: "87.5" } }.merge(overrides)
+  end
+
+  def propose(role: :developer, **overrides)
+    as role
+    patch "#{flag_url}/targeting", params: { base_version_id: config.reload.current_version_id, reason: "Try it", targeting: targeting, **overrides }
+    ChangeRequest.order(:id).last
+  end
+
+  it "needs a second person between a production change and production" do
+    request = propose
+    expect(response).to redirect_to("#{base}/changes/#{request.id}")
+    expect(config.reload.current_version.version_number).to eq(1)
+
+    post "#{base}/changes/#{request.id}/approve"
+    expect(response).to have_http_status(:forbidden)
+    as :admin
+    post "#{base}/changes/#{request.id}/approve"
+    expect(response).to have_http_status(:forbidden)
+
+    as :release_manager
+    get "#{base}/changes/#{request.id}"
+    expect(response.body).to include("12.5% on, 87.5% off")
+    post "#{base}/changes/#{request.id}/approve", params: { note: "Looks right" }
+    expect(request.reload).to have_attributes(state: "approved", reviewer: workspace.user(:release_manager), review_note: "Looks right")
+    expect(config.reload.current_version.version_number).to eq(1)
+
+    post "#{base}/changes/#{request.id}/apply"
+    expect(config.reload.current_version).to have_attributes(version_number: 2, checksum: request.reload.proposed_checksum)
+    post "#{base}/changes/#{request.id}/apply"
+    expect(config.reload.current_version.version_number).to eq(2)
+  end
+
+  it "does not let an owner approve their own change either" do
+    request = propose(role: :owner)
+    post "#{base}/changes/#{request.id}/approve"
+    expect(response).to have_http_status(:forbidden)
+    expect(request.reload.state).to eq("pending")
+  end
+
+  it "keeps a draft private until it is submitted, and rejects with a note" do
+    request = propose(intent: "draft")
+    expect(request.state).to eq("draft")
+    post "#{base}/changes/#{request.id}/submit"
+    as :release_manager
+    post "#{base}/changes/#{request.id}/reject", params: { note: "" }
+    expect(request.reload.state).to eq("pending")
+    post "#{base}/changes/#{request.id}/reject", params: { note: "Too fast" }
+    expect(request.reload).to have_attributes(state: "rejected", review_note: "Too fast")
+  end
+
+  it "answers 409 and keeps what was typed when someone else saved first" do
+    as :developer
+    staging = workspace.config(flag, :staging)
+    stale = staging.current_version_id
+    workspace.configure(staging, enabled: true)
+
+    patch "#{environment_path_for(workspace, :staging)}/flags/#{flag.key}/targeting", params: { base_version_id: stale, reason: "My careful reason",
+      targeting: targeting(rules: { "0" => { name: "Typed rule", serve: "on", conditions: { "0" => { attribute: "plan", operator: "equals", value: "pro", value_type: "text" } } } }) }
+    expect(response).to have_http_status(:conflict)
+    expect(response.body).to include("Typed rule", "My careful reason")
+    expect(staging.reload.current_version.version_number).to eq(2)
+  end
+
+  it "answers 409 when a toggle is based on an old page" do
+    as :developer
+    staging = workspace.config(flag, :staging)
+    stale = staging.current_version_id
+    workspace.configure(staging, enabled: true)
+    post "#{environment_path_for(workspace, :staging)}/flags/#{flag.key}/toggle", params: { enabled: "true", base_version_id: stale }
+    expect(response).to have_http_status(:conflict)
+  end
+
+  it "explains invalid targeting and saves nothing" do
+    as :developer
+    staging = workspace.config(flag, :staging)
+    [ targeting(default_weights: { on: "50", off: "49" }), targeting(off_variation: "missing"), targeting(default_weights: { on: "33.333", off: "66.667" }),
+      targeting(rules: { "0" => { name: "", serve: "on", conditions: {} } }) ].each do |values|
+      patch "#{environment_path_for(workspace, :staging)}/flags/#{flag.key}/targeting", params: { base_version_id: staging.current_version_id, targeting: values }
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+    expect(staging.reload.current_version.version_number).to eq(1)
+  end
+
+  it "stops a flag at once with the kill switch and closes open work" do
+    workspace.configure(config, enabled: true)
+    request = propose
+    as :release_manager
+    post "#{flag_url}/kill", params: { reason: "" }
+    expect(config.reload).to be_enabled
+    post "#{flag_url}/kill", params: { reason: "Payments are failing" }
+    expect(config.reload).not_to be_enabled
+    expect(request.reload.state).to eq("stale")
+    expect(AuditEvent.order(:id).where(action: "flag.killed").last || AuditEvent.where("action LIKE '%kill%'").last).to have_attributes(reason: "Payments are failing")
+  end
+
+  it "plans, approves and runs a rollout step by step" do
+    workspace.configure(config, enabled: true)
+    as :developer
+    post "#{base}/rollouts?flag=#{flag.key}", params: { variation: "on", base_version_id: config.current_version_id, reason: "Slowly", steps: { "0" => { percent: "10", time: "" }, "1" => { percent: "100", time: "" } } }
+    plan = RolloutPlan.sole
+    expect(plan.state).to eq("pending_approval")
+    step = plan.next_step
+    post "#{base}/rollouts/#{plan.id}/advance", params: { step_id: step.id }
+    expect(response).to have_http_status(:forbidden)
+
+    as :release_manager
+    post "#{base}/rollouts/#{plan.id}/approve"
+    2.times { post "#{base}/rollouts/#{plan.id}/advance", params: { step_id: step.id } }
+    expect(config.reload.snapshot["default_weights"]).to eq("on" => 1_000, "off" => 9_000)
+    expect(plan.reload.rollout_steps.map(&:state)).to eq(%w[applied pending])
+    post "#{base}/rollouts/#{plan.id}/advance", params: { step_id: plan.next_step.id }
+    expect(plan.reload.state).to eq("completed")
+  end
+
+  it "refuses a plan with steps that go down or times that can't be read" do
+    workspace.configure(config, enabled: true)
+    as :developer
+    [ { "0" => { percent: "50" }, "1" => { percent: "10" } }, { "0" => { percent: "10", time: "tomorrow" } }, { "0" => { percent: "101" } }, {} ].each do |steps|
+      post "#{base}/rollouts?flag=#{flag.key}", params: { variation: "on", base_version_id: config.current_version_id, reason: "Slowly", steps: steps }
+      expect(response).to have_http_status(:unprocessable_content), "accepted #{steps}"
+    end
+    expect(RolloutPlan.count).to eq(0)
+  end
+
+  it "rolls back directly in staging and through review in production" do
+    staging = workspace.config(flag, :staging)
+    workspace.configure(staging, enabled: true)
+    as :qa
+    post "#{environment_path_for(workspace, :staging)}/flags/#{flag.key}/rollback", params: { number: 1, base_version_id: staging.current_version_id }
+    expect(staging.reload.current_version).to have_attributes(version_number: 3, change_kind: "rollback")
+    expect(staging.snapshot["enabled"]).to be(false)
+
+    workspace.configure(config, enabled: true)
+    as :developer
+    post "#{flag_url}/rollback", params: { number: 1, base_version_id: config.current_version_id, reason: "Go back" }
+    expect(ChangeRequest.sole).to have_attributes(kind: "rollback", state: "pending")
+    expect(config.reload).to be_enabled
+  end
+
+  it "archives a flag only when its key is typed and production no longer uses it" do
+    as :developer
+    post "#{flag_url}/archive", params: { confirmation: "wrong" }
+    expect(flag.reload).not_to be_archived
+    workspace.configure(config, enabled: true)
+    post "#{flag_url}/archive", params: { confirmation: flag.key }
+    expect(flag.reload).not_to be_archived
+    workspace.configure(config, enabled: false)
+    post "#{flag_url}/archive", params: { confirmation: flag.key }
+    expect(flag.reload).to be_archived
+    post "#{flag_url}/restore"
+    expect(flag.reload).not_to be_archived
+  end
+end
