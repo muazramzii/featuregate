@@ -6,6 +6,19 @@ Rails.application.configure do
   # Make code changes take effect immediately without server restart.
   config.enable_reloading = true
 
+  # Rails looks for changed files before every request. That takes over half a
+  # second when the project is mounted into Docker from Windows or macOS, so look
+  # at most every two seconds. A change shows up after that.
+  config.file_watcher = Class.new(ActiveSupport::FileUpdateChecker) do
+    def updated?
+      now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      return false if @looked_at && now - @looked_at < 2
+
+      @looked_at = now
+      super
+    end
+  end
+
   # Do not eager load code on boot.
   config.eager_load = false
 
