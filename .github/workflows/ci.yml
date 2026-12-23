@@ -66,7 +66,8 @@ jobs:
         if: failure()
         with: { name: browser-failures, path: tmp/capybara, if-no-files-found: ignore }
 
-  # Both SDKs, first alone and then against a running server with demo data.
+  # Both SDKs, first alone and then against a running server with demo data. At
+  # the end a made-up shop breaks a feature, and the brake has to stop it.
   sdk:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -84,6 +85,7 @@ jobs:
       - name: Start the server
         run: |
           bin/rails server -d
+          bin/jobs > log/worker.log 2>&1 &
           timeout 60 bash -c 'until curl -fs http://127.0.0.1:3000/health/ready; do sleep 1; done'
           key="$(bin/rails demo:key | tail -1)"
           echo "::add-mask::$key"
@@ -93,6 +95,9 @@ jobs:
       - run: npm test
         working-directory: sdk/typescript
       - run: ruby examples/checkout/rollout.rb 100
+      - run: ruby examples/checkout/brake.rb
+      - run: cat log/worker.log
+        if: failure()
 
   image:
     runs-on: ubuntu-24.04
