@@ -1,0 +1,147 @@
+# Workflows and business rules
+
+## From sign-up to the first flag
+
+1. Someone signs up and creates a workspace. They become its owner.
+2. A first project is created with development, staging and production.
+3. A flag gets a key, a type and its variations. It starts switched off in every environment.
+4. An owner or admin creates an API key for an environment and copies it. It is shown once.
+5. The application asks for the flag and gets the off variation until someone turns it on.
+
+Colleagues join through an invitation link that is valid for seven days and works once, for the invited address only. It is sent by email if mail is configured, and shown once to the person who invited either way.
+
+## How a value is chosen
+
+```mermaid
+flowchart TD
+  request[Request with a flag key, a context and a default] --> known{Does the flag exist here?}
+  known -- no --> notfound[Caller's default: FLAG_NOT_FOUND]
+  known -- yes --> on{On and not archived?}
+  on -- no --> off[Off variation: OFF]
+  on -- yes --> rules{First rule whose conditions all match}
+  rules -- one variation --> match[TARGET_MATCH or SEGMENT_MATCH]
+  rules -- percentages --> key{Targeting key sent?}
+  rules -- none matches --> default{Default}
+  default -- one variation --> fixed[DEFAULT]
+  default -- percentages --> key
+  key -- yes --> rollout[Variation of the bucket: ROLLOUT]
+  key -- no --> fixed
+```
+
+| Rule | Detail |
+| --- | --- |
+| Order | Rules are checked from top to bottom, and the first match decides |
+| Conditions | All conditions of a rule must match. Up to 20 rules with 10 conditions each. |
+| Operators | equals, does not equal, is one of, is not one of, greater, at least, less, at most, exists, is in segment |
+| Types | Values are compared by type. The text `"5"` isn't the number `5`, and `5` equals `5.0`. |
+| Missing attributes | Every comparison with a missing attribute fails, including "does not equal". `exists` tests for it. |
+| Segments | A rule pins one version of a segment. A new segment version changes nothing until someone picks it in the flag's targeting. |
+
+The complete list of reasons is `OFF`, `TARGET_MATCH`, `SEGMENT_MATCH`, `ROLLOUT`, `DEFAULT`, `FLAG_NOT_FOUND`, `INVALID_CONTEXT` and `ERROR`. The API never explains which rule matched. The dashboard's tester does, for people who are allowed to test.
+
+## Changing a flag
+
+| Environment | What happens on save |
+| --- | --- |
+| Development, staging | A new version is live immediately |
+| Production | A change request is created and nothing changes yet |
+
+If someone else saved in the meantime, the answer is HTTP 409. The editor keeps what was typed, so it can be compared and saved again.
+
+### Change requests
+
+```mermaid
+stateDiagram-v2
+  [*] --> draft: save for later
+  [*] --> pending: submit
+  draft --> pending: submit
+  pending --> approved: second person approves
+  pending --> rejected: rejected with a note
+  approved --> rejected: rejected with a note
+  approved --> applied: apply
+  draft --> cancelled
+  pending --> cancelled
+  approved --> cancelled
+  draft --> stale: the flag changed
+  pending --> stale: the flag changed
+  approved --> stale: the flag changed
+  applied --> [*]
+  rejected --> [*]
+  cancelled --> [*]
+  stale --> [*]
+```
+
+- The proposal is a frozen copy with a checksum. What was reviewed is exactly what gets applied, or nothing.
+- The person who asked can't approve. The application and the database both refuse it.
+- An owner's own changes need another owner or a release manager as well.
+- Approving and applying are separate, so an approved change can wait for the right moment.
+- Any other change to the flag in that environment puts open requests out of date.
+
+## Staged rollouts
+
+A plan raises one variation in up to ten steps, for example 10%, 50% and 100%. Each step is larger than the one before it and can have a time. The flag has to be on.
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending_approval: production
+  [*] --> active: other environments
+  pending_approval --> active: second person approves the whole plan
+  pending_approval --> rejected
+  active --> active: step runs
+  active --> completed: last step ran
+  pending_approval --> cancelled
+  active --> cancelled: cancelled, or kill switch
+  pending_approval --> stale: the flag changed
+  active --> stale: the flag changed
+  completed --> [*]
+  rejected --> [*]
+  cancelled --> [*]
+  stale --> [*]
+```
+
+- Steps with a time run by themselves, up to about 30 seconds late. Steps without one wait for a person. The next step can always be run early.
+- Each step is a new version of the configuration, so it can be rolled back like any other.
+- Cancelling stops future steps and keeps the percentage that is live.
+- A step runs once, even if its job is delivered several times.
+- Nothing here looks at error rates. FeatureGate doesn't know how your application is doing.
+
+## Kill switch
+
+1. An owner or release manager presses **Kill switch** on the flag and gives a reason. In staging and development, people who may edit there can use it too.
+2. In one transaction the flag is turned off, open requests go out of date, the running rollout is cancelled, and the audit and outbox events are written.
+3. The next evaluation returns the off variation.
+4. The flag page shows whether the change has reached the API and open dashboards.
+
+It is the only production change without a second person. It never fails because someone edited the flag a moment earlier.
+
+**How fast it is.** The API reads the current version for each request, so there is no server cache to wait for. An SDK whose optional last-known cache is on can keep an older value while it can't reach the API, up to the maximum age you set. Without that cache it returns the default in your code. For that reason, choose defaults that are safe.
+
+Turning the flag on again is an ordinary change and needs review in production.
+
+## Rollback
+
+A rollback copies an earlier configuration into a new version. If version 5 is wrong, rolling back to version 3 creates version 6. History keeps all of them. In production, a rollback is a change request: use the kill switch when it can't wait.
+
+## Archiving
+
+| What | Condition | Effect |
+| --- | --- | --- |
+| Flag | Off in production, key typed to confirm | Serves its off variation with the reason `OFF`. Its open work is closed. |
+| Project | No flag on in production | Callers get their own defaults |
+| Variation | Not served in any environment | Can't be chosen any more, and history keeps it. One that no version ever mentioned is deleted. |
+| Segment | Not used by any flag | Can't be chosen any more |
+
+Requiring "off in production" first keeps archiving from becoming a way around review. Flags, projects and segments are never deleted.
+
+## API keys
+
+- A key belongs to one environment and has the scopes `evaluate`, `events` or both.
+- Rotating creates a new key. The old one stops immediately or after a grace period, so services can be updated one after another.
+- Revoking takes effect on the next request.
+- `last_used_at` is updated at most once a minute.
+
+## Telemetry
+
+The API counts its own evaluations. `POST /api/v1/events` is for evaluations it couldn't see, such as those answered from an SDK's last-known cache. Each event has an id. Repeating it within 24 hours isn't counted again, so sending a batch twice is safe. Unknown flags, unknown variations and events older than a day are rejected one by one without failing the batch.
+
+Counters hold the flag, variation, reason, count, errors and time per hour. They never hold a targeting key or an attribute.
