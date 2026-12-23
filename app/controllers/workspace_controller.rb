@@ -56,5 +56,5 @@ class WorkspaceController < ApplicationController
     redirect_back_or_to workspace_path, alert: error.message, status: :see_other
   end
 
-  def page_number = [ params[:page].to_i, 1 ].max
+  def page_number = [ params[:page].to_s.to_i, 1 ].max
 end

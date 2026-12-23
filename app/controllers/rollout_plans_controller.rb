@@ -21,7 +21,7 @@ class RolloutPlansController < ReleaseRecordController
     @rows = submitted_rows
     @variation = params[:variation].to_s
     @reason = params[:reason].to_s
-    @base_version_id = params[:base_version_id].to_i
+    @base_version_id = params[:base_version_id].to_s.to_i
     @brake = submitted_brake
     plan = Releases::RolloutWorkflow.create!(config: @config, membership: current_membership, base_version_id: @base_version_id,
       variation: @variation, steps: @rows.map { |row| step_input(row) }, reason: @reason, brake: brake_settings)
@@ -47,7 +47,7 @@ class RolloutPlansController < ReleaseRecordController
 
   def reject
     authorize @plan, :review?
-    workflow.reject!(note: params[:note])
+    workflow.reject!(note: params[:note].to_s)
     done "Rollout rejected."
   end
 
@@ -59,7 +59,7 @@ class RolloutPlansController < ReleaseRecordController
 
   def advance
     authorize @plan
-    workflow.advance!(step_id: params[:step_id].to_i)
+    workflow.advance!(step_id: params[:step_id].to_s.to_i)
     @plan.reload
     if @plan.paused? || @plan.reverted?
       redirect_to rollout_plan_path(@plan), alert: "The step did not run. The brake stopped the rollout instead: #{@plan.stop_reason}."

@@ -106,6 +106,15 @@ RSpec.describe "Release workflows over HTTP" do
     expect(AuditEvent.order(:id).where(action: "flag.killed").last || AuditEvent.where("action LIKE '%kill%'").last).to have_attributes(reason: "Payments are failing")
   end
 
+  it "explains a rollback reason that is too long" do
+    workspace.configure(config, enabled: true)
+    as :developer
+    post "#{flag_url}/rollback", params: { number: 1, base_version_id: config.current_version_id, reason: "x" * 1_000 }
+    expect(response).to redirect_to("#{flag_url}/history")
+    expect(flash[:alert]).to include("too long")
+    expect(ChangeRequest.count).to eq(0)
+  end
+
   it "plans, approves and runs a rollout step by step" do
     workspace.configure(config, enabled: true)
     as :developer

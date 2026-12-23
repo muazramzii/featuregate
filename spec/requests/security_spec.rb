@@ -103,6 +103,21 @@ RSpec.describe "Web security" do
     end
   end
 
+  it "survives forms whose single values arrive as lists" do
+    flag = workspace.flag
+    sign_in owner
+    version = [ workspace.config(flag, :staging).current_version_id ]
+    { "toggle" => { enabled: "true" }, "kill" => {}, "rollback" => { number: [ 1 ] }, "archive" => { confirmation: [ flag.key ] } }.each do |action, values|
+      post "#{base}/flags/#{flag.key}/#{action}", params: { base_version_id: version, reason: [ "x" ], **values }
+      expect(response.status).to be < 500, "#{action}: #{response.status}"
+    end
+    [ "#{base}/flags?page[]=2", "#{workspace_path_for(workspace)}/audit-log?q[]=x&page[a]=1" ].each do |path|
+      get path
+      expect(response).to have_http_status(:ok), path
+    end
+    expect(workspace.config(flag, :staging).current_version.version_number).to eq(1)
+  end
+
   describe "API key secrets" do
     it "shows the secret once and stores only a digest" do
       sign_in owner

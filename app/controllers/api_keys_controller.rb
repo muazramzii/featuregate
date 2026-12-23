@@ -36,7 +36,7 @@ class ApiKeysController < ProjectController
     raise DomainError::Invalid, "Choose one of the listed options for the old key." unless GRACE.key?(params[:grace].to_s)
 
     @old_key = @key
-    @key, @token = Workspaces::ApiKeys.new(current_membership).rotate!(@old_key, grace: params[:grace].to_i.hours)
+    @key, @token = Workspaces::ApiKeys.new(current_membership).rotate!(@old_key, grace: params[:grace].to_s.to_i.hours)
     render :secret, status: :created
   end
 

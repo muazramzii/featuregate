@@ -16,13 +16,13 @@ class ChangeRequestsController < ReleaseRecordController
 
   def approve
     authorize @request, :review?
-    workflow.approve!(note: params[:note])
+    workflow.approve!(note: params[:note].to_s)
     done "Approved. Nothing has changed yet: apply it when you are ready."
   end
 
   def reject
     authorize @request, :review?
-    workflow.reject!(note: params[:note])
+    workflow.reject!(note: params[:note].to_s)
     done "Rejected. #{@request.requester.name} can see your note."
   end
 

@@ -43,7 +43,7 @@ class SegmentsController < ProjectController
 
   def update
     authorize @segment
-    @base_version = params[:base_version].to_i
+    @base_version = params[:base_version].to_s.to_i
     @conditions = parsed_conditions
     Workspaces::Segments.new(current_membership).revise!(@segment, attributes: params.expect(segment: %i[name description]),
       conditions: @conditions, base_version: @base_version)

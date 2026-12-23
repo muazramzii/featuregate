@@ -64,7 +64,7 @@ class FlagsController < ProjectController
   def update_targeting
     authorize @config, :change?
     form = Flags::TargetingForm.new(targeting_params, flag: @flag)
-    @base_version_id = params[:base_version_id].to_i
+    @base_version_id = params[:base_version_id].to_s.to_i
     @reason = params[:reason].to_s
 
     if current_environment.production?
@@ -100,14 +100,14 @@ class FlagsController < ProjectController
   def toggle
     authorize @config, :change?
     enabled = params[:enabled] == "true"
-    base_version_id = params[:base_version_id].to_i
+    base_version_id = params[:base_version_id].to_s.to_i
     if current_environment.production?
       request = Releases::ChangeRequestWorkflow.propose!(config: @config, membership: current_membership, base_version_id: base_version_id,
-        reason: params[:reason]) { |snapshot| snapshot.merge("enabled" => enabled) }
+        reason: params[:reason].to_s) { |snapshot| snapshot.merge("enabled" => enabled) }
       redirect_to change_request_path(request), notice: "Submitted for review. Someone else has to approve it."
     else
       Flags::ConfigWriter.new(@config).commit(expected_version_id: base_version_id, kind: "edit", actor: current_user,
-        reason: params[:reason].presence || "Turned #{enabled ? 'on' : 'off'}") { |snapshot| snapshot.merge("enabled" => enabled) }
+        reason: params[:reason].to_s.presence || "Turned #{enabled ? 'on' : 'off'}") { |snapshot| snapshot.merge("enabled" => enabled) }
       redirect_to flag_path(key: @flag.key), notice: "#{@flag.key} is now #{enabled ? 'on' : 'off'} in #{current_environment.name}."
     end
   rescue ActiveRecord::RecordInvalid => error
@@ -116,7 +116,7 @@ class FlagsController < ProjectController
 
   def kill
     authorize @config, :kill?
-    version = Flags::KillSwitch.call(config: @config, membership: current_membership, reason: params[:reason])
+    version = Flags::KillSwitch.call(config: @config, membership: current_membership, reason: params[:reason].to_s)
     redirect_to flag_path(key: @flag.key), notice: "#{@flag.key} is off in #{current_environment.name} as of version #{version.version_number}. Any open request or rollout was closed."
   end
 
@@ -148,20 +148,22 @@ class FlagsController < ProjectController
 
   def version
     authorize @flag, :show?
-    @version = @config.flag_versions.find_by!(version_number: params[:number].to_i)
+    @version = @config.flag_versions.find_by!(version_number: params[:number].to_s.to_i)
     @previous = @config.flag_versions.find_by(version_number: @version.version_number - 1)
   end
 
   def rollback
     authorize @config, :change?
-    target = @config.flag_versions.find_by!(version_number: params[:number].to_i)
+    target = @config.flag_versions.find_by!(version_number: params[:number].to_s.to_i)
     result = Flags::Rollback.call(config: @config, membership: current_membership, target: target,
-      base_version_id: params[:base_version_id].to_i, reason: params[:reason])
+      base_version_id: params[:base_version_id].to_s.to_i, reason: params[:reason].to_s)
     if result.is_a?(ChangeRequest)
       redirect_to change_request_path(result), notice: "Rollback submitted for review."
     else
       redirect_to history_flag_path(key: @flag.key), notice: "Version #{result.version_number} now serves the configuration from version #{target.version_number}."
     end
+  rescue ActiveRecord::RecordInvalid => error
+    redirect_to history_flag_path(key: @flag.key), alert: error.record.errors.full_messages.to_sentence
   end
 
   def analytics

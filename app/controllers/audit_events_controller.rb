@@ -6,8 +6,9 @@ class AuditEventsController < WorkspaceController
     scope = scope.where(actor_id: params[:actor_id]) if params[:actor_id].present?
     scope = scope.where(created_at: day(params[:from])..) if day(params[:from])
     scope = scope.where(created_at: ...(day(params[:to]) + 1.day)) if day(params[:to])
-    if params[:q].present?
-      scope = scope.where("resource_label ILIKE :q OR reason ILIKE :q", q: "%#{AuditEvent.sanitize_sql_like(params[:q].strip)}%")
+    query = params[:q].to_s.strip
+    if query.present?
+      scope = scope.where("resource_label ILIKE :q OR reason ILIKE :q", q: "%#{AuditEvent.sanitize_sql_like(query)}%")
     end
     @page = Page.new(scope, number: page_number)
     @areas = current_organization.audit_events.distinct.pluck(Arel.sql("split_part(action, '.', 1)")).sort
