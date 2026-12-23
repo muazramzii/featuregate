@@ -1,0 +1,102 @@
+[
+  {
+    "input": {
+      "project_id": 1,
+      "flag_key": "new-checkout",
+      "environment_key": "production",
+      "salt": "00112233445566778899aabbccddeeff",
+      "targeting_key": "demo-123"
+    },
+    "bucket": 5466
+  },
+  {
+    "input": {
+      "project_id": 1,
+      "flag_key": "new-checkout",
+      "environment_key": "staging",
+      "salt": "00112233445566778899aabbccddeeff",
+      "targeting_key": "demo-123"
+    },
+    "bucket": 4263
+  },
+  {
+    "input": {
+      "project_id": 2,
+      "flag_key": "new-checkout",
+      "environment_key": "production",
+      "salt": "00112233445566778899aabbccddeeff",
+      "targeting_key": "demo-123"
+    },
+    "bucket": 1692
+  },
+  {
+    "input": {
+      "project_id": 1,
+      "flag_key": "new-checkout",
+      "environment_key": "production",
+      "salt": "ffffffffffffffffffffffffffffffff",
+      "targeting_key": "demo-123"
+    },
+    "bucket": 7172
+  },
+  {
+    "input": {
+      "project_id": 1,
+      "flag_key": "a",
+      "environment_key": "bc",
+      "salt": "00112233445566778899aabbccddeeff",
+      "targeting_key": "x"
+    },
+    "bucket": 3258
+  },
+  {
+    "input": {
+      "project_id": 1,
+      "flag_key": "ab",
+      "environment_key": "c",
+      "salt": "00112233445566778899aabbccddeeff",
+      "targeting_key": "x"
+    },
+    "bucket": 431
+  },
+  {
+    "input": {
+      "project_id": 42,
+      "flag_key": "search.v2",
+      "environment_key": "production",
+      "salt": "00112233445566778899aabbccddeeff",
+      "targeting_key": "Zoë Müller"
+    },
+    "bucket": 910
+  },
+  {
+    "input": {
+      "project_id": 42,
+      "flag_key": "search.v2",
+      "environment_key": "production",
+      "salt": "00112233445566778899aabbccddeeff",
+      "targeting_key": "用户-7"
+    },
+    "bucket": 5658
+  },
+  {
+    "input": {
+      "project_id": 42,
+      "flag_key": "search.v2",
+      "environment_key": "production",
+      "salt": "00112233445566778899aabbccddeeff",
+      "targeting_key": " leading and trailing "
+    },
+    "bucket": 8585
+  },
+  {
+    "input": {
+      "project_id": 9007199254740991,
+      "flag_key": "k",
+      "environment_key": "e",
+      "salt": "00112233445566778899aabbccddeeff",
+      "targeting_key": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+    },
+    "bucket": 4416
+  }
+]
