@@ -1,14 +1,15 @@
 #!/bin/bash -e
-# Starts one development process inside the compose containers.
+# Starts one development process inside the compose containers. Scripts run
+# through ruby because a Windows checkout has no executable bits to rely on.
 
 case "$1" in
   web)
     rm -f tmp/pids/server.pid
-    bin/rails db:prepare tailwindcss:build
-    exec bin/rails server -b 0.0.0.0
+    ruby bin/rails db:prepare tailwindcss:build
+    exec ruby bin/rails server -b 0.0.0.0
     ;;
   worker)
-    exec bin/jobs start
+    exec ruby bin/jobs start
     ;;
   *)
     echo "usage: bin/docker-dev web|worker" >&2
