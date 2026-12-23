@@ -1,9 +1,8 @@
-# This file should ensure the existence of records required to run the application in every environment (production,
-# development, test). The code here should be idempotent so that it can be executed at any point in every environment.
-# The data can then be loaded with the bin/rails db:seed command (or created alongside the database with db:setup).
-#
-# Example:
-#
-#   ["Action", "Comedy", "Drama", "Horror"].each do |genre_name|
-#     MovieGenre.find_or_create_by!(name: genre_name)
-#   end
+# Loads the fictional Meranti Labs workspace. It is meant for development, so
+# production needs an explicit opt-in and a password of your own.
+if Rails.env.production? && ENV["FEATUREGATE_SEED_DEMO"] != "1"
+  puts "Skipped demo data. Set FEATUREGATE_SEED_DEMO=1 and DEMO_PASSWORD to load it in production."
+else
+  require Rails.root.join("db/seeds/demo_workspace")
+  DemoWorkspace.new.call
+end
