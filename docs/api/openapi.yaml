@@ -1,0 +1,292 @@
+openapi: 3.1.0
+info:
+  title: FeatureGate evaluation API
+  version: "1"
+  description: |
+    Returns flag values for one environment. The environment comes from the key, never from the request.
+
+    Evaluation contexts are used for the decision and then dropped. They are not stored or logged.
+    Flags, segments and releases are managed in the dashboard. There is no management API in this version.
+servers:
+  - url: http://localhost:3000
+    description: Local development
+security:
+  - environmentKey: []
+tags:
+  - name: Evaluation
+  - name: Telemetry
+  - name: Health
+paths:
+  /api/v1/evaluate:
+    post:
+      tags: [Evaluation]
+      operationId: evaluate
+      summary: Evaluate one flag
+      description: Needs a key with the `evaluate` scope.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EvaluateRequest" }
+            example: { flag_key: new-checkout, context: { targeting_key: demo-123, country: MY, plan: pro }, default: false }
+      responses:
+        "200":
+          description: The value for this context. An unknown flag also gives 200, with your default and the reason `FLAG_NOT_FOUND`.
+          headers: { X-Request-Id: { $ref: "#/components/headers/RequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Evaluation" }
+              example: { value: true, variation_key: "on", reason: ROLLOUT, version: 3 }
+        "400": { $ref: "#/components/responses/MalformedJson" }
+        "401": { $ref: "#/components/responses/InvalidCredentials" }
+        "403": { $ref: "#/components/responses/InsufficientScope" }
+        "413": { $ref: "#/components/responses/BodyTooLarge" }
+        "422": { $ref: "#/components/responses/InvalidRequest" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/evaluate/batch:
+    post:
+      tags: [Evaluation]
+      operationId: evaluateBatch
+      summary: Evaluate up to 100 flags for one context
+      description: Needs a key with the `evaluate` scope. Results come back in the order of the request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BatchRequest" }
+            example:
+              context: { targeting_key: demo-123 }
+              flags: [{ flag_key: new-checkout, default: false }, { flag_key: checkout-button, default: control }]
+      responses:
+        "200":
+          description: One result per requested flag.
+          headers: { X-Request-Id: { $ref: "#/components/headers/RequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BatchResponse" }
+        "400": { $ref: "#/components/responses/MalformedJson" }
+        "401": { $ref: "#/components/responses/InvalidCredentials" }
+        "403": { $ref: "#/components/responses/InsufficientScope" }
+        "413": { $ref: "#/components/responses/BodyTooLarge" }
+        "422": { $ref: "#/components/responses/InvalidRequest" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/events:
+    post:
+      tags: [Telemetry]
+      operationId: recordEvents
+      summary: Report evaluations that happened elsewhere
+      description: |
+        Needs a key with the `events` scope. For services that cache values and so make fewer requests than they
+        make decisions. The SDKs don't send events by themselves. Only counts are stored. An `event_id` is counted once per environment, so it is safe to
+        send the same events again after a timeout.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventsRequest" }
+      responses:
+        "202":
+          description: How many events were counted, already known, or unusable.
+          headers: { X-Request-Id: { $ref: "#/components/headers/RequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventsResponse" }
+              example: { accepted: 2, duplicates: 0, rejected: 0 }
+        "400": { $ref: "#/components/responses/MalformedJson" }
+        "401": { $ref: "#/components/responses/InvalidCredentials" }
+        "403": { $ref: "#/components/responses/InsufficientScope" }
+        "413": { $ref: "#/components/responses/BodyTooLarge" }
+        "422": { $ref: "#/components/responses/InvalidRequest" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /health/live:
+    get:
+      tags: [Health]
+      operationId: live
+      summary: The process is up
+      security: []
+      responses:
+        "200":
+          description: Running. Doesn't look at the database.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /health/ready:
+    get:
+      tags: [Health]
+      operationId: ready
+      summary: The process can serve traffic
+      security: []
+      responses:
+        "200":
+          description: The database answers and is migrated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "503":
+          description: The database is unavailable or has pending migrations.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+components:
+  securitySchemes:
+    environmentKey:
+      type: http
+      scheme: bearer
+      description: A key from the API keys page of an environment. It is shown once. Keep it on a server.
+  headers:
+    RequestId:
+      description: The id of this request. Error bodies repeat it.
+      schema: { type: string }
+  schemas:
+    FlagKey:
+      type: string
+      minLength: 1
+      maxLength: 64
+      examples: [new-checkout]
+    Value:
+      description: A boolean, string, number, object or array, depending on the flag.
+      type: [boolean, string, number, object, array, "null"]
+    Context:
+      type: object
+      maxProperties: 50
+      description: |
+        Facts about the person or request. Values are strings of at most 1024 bytes, numbers or booleans.
+        `null` means the same as leaving the attribute out.
+      properties:
+        targeting_key:
+          type: [string, "null"]
+          description: A stable id of at most 256 bytes. Percentage rollouts need it. Without it they serve the default variation.
+      additionalProperties: { type: [string, number, boolean, "null"] }
+    Reason:
+      type: string
+      description: |
+        - `OFF`: the flag is off or archived
+        - `TARGET_MATCH`: a targeting rule matched
+        - `SEGMENT_MATCH`: a rule that uses a segment matched
+        - `ROLLOUT`: a percentage decided
+        - `DEFAULT`: no rule matched, so the default variation was served
+        - `FLAG_NOT_FOUND`: no such flag in this project
+        - `ERROR`: the stored configuration could not be evaluated, so your default was returned
+      enum: ["OFF", TARGET_MATCH, SEGMENT_MATCH, ROLLOUT, DEFAULT, FLAG_NOT_FOUND, ERROR]
+    EvaluateRequest:
+      type: object
+      required: [flag_key]
+      properties:
+        flag_key: { $ref: "#/components/schemas/FlagKey" }
+        context: { $ref: "#/components/schemas/Context" }
+        default:
+          $ref: "#/components/schemas/Value"
+          description: Comes back as the value if the flag doesn't exist.
+    Evaluation:
+      type: object
+      required: [value, variation_key, reason, version]
+      additionalProperties: false
+      properties:
+        value: { $ref: "#/components/schemas/Value" }
+        variation_key: { type: [string, "null"] }
+        reason: { $ref: "#/components/schemas/Reason" }
+        version:
+          type: [integer, "null"]
+          description: The version of the flag's configuration in this environment.
+    BatchRequest:
+      type: object
+      required: [flags]
+      properties:
+        context: { $ref: "#/components/schemas/Context" }
+        flags:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [flag_key]
+            properties:
+              flag_key: { $ref: "#/components/schemas/FlagKey" }
+              default: { $ref: "#/components/schemas/Value" }
+    BatchResponse:
+      type: object
+      required: [results]
+      additionalProperties: false
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [flag_key, value, variation_key, reason, version]
+            additionalProperties: false
+            properties:
+              flag_key: { $ref: "#/components/schemas/FlagKey" }
+              value: { $ref: "#/components/schemas/Value" }
+              variation_key: { type: [string, "null"] }
+              reason: { $ref: "#/components/schemas/Reason" }
+              version: { type: [integer, "null"] }
+    EventsRequest:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required: [event_id, flag_key, variation_key, reason]
+            properties:
+              event_id: { type: string, pattern: "^[A-Za-z0-9_-]{8,64}$" }
+              flag_key: { $ref: "#/components/schemas/FlagKey" }
+              variation_key: { type: string, description: Has to be a variation of the flag. }
+              reason: { type: string, enum: ["OFF", TARGET_MATCH, SEGMENT_MATCH, ROLLOUT, DEFAULT, ERROR] }
+              occurred_at: { type: string, format: date-time, description: Defaults to now. Events older than a day are rejected. }
+    EventsResponse:
+      type: object
+      required: [accepted, duplicates, rejected]
+      additionalProperties: false
+      properties:
+        accepted: { type: integer, minimum: 0 }
+        duplicates: { type: integer, minimum: 0 }
+        rejected: { type: integer, minimum: 0 }
+    Error:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+              enum: [invalid_credentials, insufficient_scope, body_too_large, malformed_json, invalid_request, invalid_context, rate_limited]
+            message: { type: string }
+            request_id: { type: string }
+        reason:
+          const: INVALID_CONTEXT
+          description: Only present when the context was malformed.
+    Health:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [ok, migrations_pending, database_unavailable] }
+  responses:
+    MalformedJson:
+      description: "`malformed_json`: the body is not valid JSON."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    InvalidCredentials:
+      description: "`invalid_credentials`: the key is missing, wrong, expired or revoked."
+      headers: { WWW-Authenticate: { schema: { type: string, const: Bearer } } }
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    InsufficientScope:
+      description: "`insufficient_scope`: the key doesn't have the scope this endpoint needs."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    BodyTooLarge:
+      description: "`body_too_large`: the body is larger than 256 KB."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    InvalidRequest:
+      description: "`invalid_request` or `invalid_context`: a field is missing or has the wrong type."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    RateLimited:
+      description: "`rate_limited`: too many requests with this key, or too many without a valid one."
+      headers: { Retry-After: { description: Seconds to wait., schema: { type: integer } } }
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }

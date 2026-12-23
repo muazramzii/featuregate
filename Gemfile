@@ -42,5 +42,6 @@ end
 group :test do
   gem "capybara", "~> 3.40"
   gem "cuprite", "~> 1.0"
+  gem "json_schemer", "~> 2.4"
   gem "simplecov", "~> 1.3", require: false
 end
