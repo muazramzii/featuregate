@@ -25,6 +25,7 @@ node_modules/
 /coverage/
 /spec/examples.txt
 sdk/typescript/dist/
+sdk/typescript/.test-build/
 sdk/ruby/pkg/
 sdk/ruby/Gemfile.lock
 *.gem

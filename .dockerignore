@@ -16,6 +16,7 @@ app/assets/builds/*
 node_modules
 **/node_modules
 sdk/typescript/dist
+sdk/typescript/.test-build
 docs/screenshots
 *.dump
 .idea
