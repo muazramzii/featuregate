@@ -1,4 +1,4 @@
-<%# locals: (timeline:, points:, top:, range:, label:) %>
+<%# locals: (timeline:, points:, top:, range:, label:, changes:) %>
 <% slot = 100.0 / timeline.size %>
 <% every = { "24h" => 6, "7d" => 1, "30d" => 7 }.fetch(range.key) %>
 <div class="flex gap-2">
@@ -17,6 +17,12 @@
           <% height = [ (count.fdiv(top) * ChartsHelper::PLOT_HEIGHT).round(1), 2 ].max %>
           <svg x="<%= ((index + 0.5) * slot).round(3) %>%"><rect class="bar" data-chart-target="bar" data-index="<%= index %>" y="<%= (ChartsHelper::PLOT_HEIGHT - height).round(1) %>" height="<%= height + 4 %>" rx="<%= height > 6 ? 4 : 1 %>" /></svg>
         <% end %>
+        <% changes&.each_value do |versions| %>
+          <% versions.each do |version| %>
+            <% x = "#{(range.position_of(version.created_at) * slot).round(3)}%" %>
+            <line class="plot-change" x1="<%= x %>" x2="<%= x %>" y1="0" y2="159" />
+          <% end %>
+        <% end %>
         <line class="plot-base" x1="0" x2="100%" y1="159.5" y2="159.5" />
       </svg>
       <div class="tooltip" data-chart-target="tooltip" aria-live="polite" hidden></div>
@@ -31,15 +37,18 @@
     </div>
   </div>
 </div>
+<% if changes.present? %>
+  <p class="hint mt-2 flex items-center gap-2"><svg width="8" height="16" aria-hidden="true"><line class="plot-change" x1="4" x2="4" y1="0" y2="16" /></svg>A dashed line marks a change to this flag's configuration.</p>
+<% end %>
 <details class="mt-2">
   <summary class="link inline-block">Show the numbers</summary>
   <div class="mt-2 max-h-64 overflow-auto">
     <table class="table">
       <caption class="sr-only"><%= label %></caption>
-      <thead><tr><th scope="col"><%= range.unit == :hour ? "Hour starting (UTC)" : "Day (UTC)" %></th><th scope="col" class="num">Evaluations</th></tr></thead>
+      <thead><tr><th scope="col"><%= range.unit == :hour ? "Hour starting (UTC)" : "Day (UTC)" %></th><th scope="col" class="num">Evaluations</th><% if changes %><th scope="col">Changes</th><% end %></tr></thead>
       <tbody>
-        <% timeline.reverse_each do |time, count| %>
-          <tr><td><%= range.unit == :hour ? time.strftime("%-d %b, %H:%M") : time.strftime("%-d %b %Y") %></td><td class="num"><%= number_with_delimiter(count) %></td></tr>
+        <% timeline.each_with_index.reverse_each do |(time, count), index| %>
+          <tr><td><%= range.unit == :hour ? time.strftime("%-d %b, %H:%M") : time.strftime("%-d %b %Y") %></td><td class="num"><%= number_with_delimiter(count) %></td><% if changes %><td><% changes.fetch(index, []).each do |version| %><span class="block"><%= change_text(version, range) %></span><% end %></td><% end %></tr>
         <% end %>
       </tbody>
     </table>

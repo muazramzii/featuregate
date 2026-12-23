@@ -1,4 +1,4 @@
-<%# locals: (summary:, flag: nil) %>
+<%# locals: (summary:, flag: nil, versions: nil) %>
 <% totals = summary.totals %>
 <% if totals.count.zero? %>
   <section class="panel"><div class="empty"><strong>No evaluations in <%= current_environment.name %></strong><p>Nothing was counted in the <%= summary.range.label.downcase %>. Counts appear as soon as an app asks for a flag with an API key.</p></div></section>
@@ -11,7 +11,7 @@
   </dl>
   <section class="panel mb-5">
     <div class="panel-head"><h2>Evaluations per <%= summary.range.unit %>, <%= summary.range.label.downcase %></h2><%= render "shared/simulated" %></div>
-    <div class="panel-body"><%= column_chart summary.timeline, range: summary.range, label: "Evaluations per #{summary.range.unit}, #{summary.range.label.downcase}" %></div>
+    <div class="panel-body"><%= column_chart summary.timeline, range: summary.range, label: "Evaluations per #{summary.range.unit}, #{summary.range.label.downcase}", versions: versions %></div>
   </section>
   <div class="grid items-start gap-5 lg:grid-cols-2">
     <% if flag %>

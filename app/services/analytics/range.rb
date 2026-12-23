@@ -11,6 +11,11 @@ module Analytics
       Array.new(size) { |index| first + index.public_send(unit) }
     end
 
+    # Where a moment lies in the window: 1.5 is the middle of the second slot.
+    def position_of(time, now = Time.current)
+      (time - starts_at(now)) / 1.public_send(unit)
+    end
+
     def label_for(time) = time.utc.strftime(unit == :hour ? "%H:%M" : "%-d %b")
   end
 

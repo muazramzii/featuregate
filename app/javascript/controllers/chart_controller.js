@@ -24,8 +24,12 @@ export default class extends Controller {
     this.index = index
     this.element.dataset.active = ""
     this.barTargets.forEach((bar) => bar.toggleAttribute("data-on", Number(bar.dataset.index) === index))
-    const [ label, value ] = this.pointsValue[index]
-    this.tooltipTarget.textContent = `${label}: ${value}`
+    const [ label, value, changes ] = this.pointsValue[index]
+    this.tooltipTarget.replaceChildren(...[ `${label}: ${value}`, ...changes ].map((text) => {
+      const line = document.createElement("p")
+      line.textContent = text
+      return line
+    }))
     this.tooltipTarget.hidden = false
     const width = this.element.clientWidth
     const half = this.tooltipTarget.offsetWidth / 2

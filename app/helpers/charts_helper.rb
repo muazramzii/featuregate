@@ -14,9 +14,21 @@ module ChartsHelper
     [ 1, 2, 4, 5, 10 ].map { |step| step * power }.find { |top| top >= maximum }
   end
 
-  def column_chart(timeline, range:, label:)
-    points = timeline.map { |time, count| [ range.label_for(time), number_with_delimiter(count) ] }
-    render "shared/column_chart", timeline: timeline, points: points, top: axis_top(timeline.map(&:last).max), range: range, label: label
+  # versions are configuration changes to mark on the chart. nil leaves changes
+  # out altogether, which is right where the numbers belong to many flags.
+  def column_chart(timeline, range:, label:, versions: nil)
+    changes = Array(versions).select { |version| range.position_of(version.created_at).between?(0, timeline.size) }
+      .group_by { |version| range.position_of(version.created_at).floor.clamp(0, timeline.size - 1) }
+    points = timeline.each_with_index.map do |(time, count), index|
+      [ range.label_for(time), number_with_delimiter(count), changes.fetch(index, []).map { |version| change_text(version, range) } ]
+    end
+    render "shared/column_chart", timeline: timeline, points: points, top: axis_top(timeline.map(&:last).max), range: range, label: label,
+      changes: (changes if versions)
+  end
+
+  def change_text(version, range)
+    time = version.created_at.utc.strftime(range.unit == :hour ? "%H:%M" : "%-d %b, %H:%M")
+    "#{time} #{kind_label(version.change_kind)}, version #{version.version_number}"
   end
 
   # Colour belongs to the variation's place on the flag, so it stays the same

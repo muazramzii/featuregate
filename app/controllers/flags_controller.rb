@@ -168,6 +168,7 @@ class FlagsController < ProjectController
     authorize @flag, :show?
     @range = Analytics::Range.find(params[:range])
     @summary = Analytics::Summary.new(current_environment, range: @range, config: @config)
+    @versions = @config.flag_versions.where(created_at: @range.starts_at..).order(:version_number)
   end
 
   def archive

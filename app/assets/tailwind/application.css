@@ -273,6 +273,7 @@
   .plot svg svg { overflow: visible; }
   .plot-grid { stroke: var(--line); stroke-width: 1; }
   .plot-base { stroke: var(--line-strong); stroke-width: 1; }
+  .plot-change { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 3; }
   .bar { fill: var(--chart-1); x: -5px; width: 10px; }
   .plot[data-active] .bar { opacity: 0.45; }
   .plot[data-active] .bar[data-on] { opacity: 1; }
