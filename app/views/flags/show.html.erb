@@ -1,0 +1,114 @@
+<% page_title "#{@flag.key} in #{current_environment.name}" %>
+<%= turbo_refreshes_with method: :morph, scroll: :preserve %>
+<%= turbo_stream_from @config %>
+<%= render "flags/header", tab: "Overview" %>
+<%= render "flags/open_work" %>
+<% if @flag.archived? %>
+  <div class="notice notice-warn mb-4"><%= icon :alert %><p>Archived <%= time_ago(@flag.archived_at) %>. Callers get <code><%= @config.snapshot["off_variation"] %></code>, the off variation.</p></div>
+<% end %>
+
+<div class="grid items-start gap-5 lg:grid-cols-3">
+  <div class="grid grid-cols-1 min-w-0 gap-5 lg:col-span-2">
+    <section class="panel">
+      <div class="panel-head"><h2>What it serves in <%= current_environment.name %></h2><%= link_to policy(@config).change? ? "Edit targeting" : "See targeting", targeting_flag_path(key: @flag.key), class: "link" %></div>
+      <div class="panel-body">
+        <% snapshot = @config.snapshot %>
+        <% if snapshot["enabled"] && !@flag.archived? %>
+          <%= render "flags/serving", snapshot: snapshot %>
+        <% else %>
+          <p>Everyone gets <code class="font-semibold"><%= snapshot["off_variation"] %></code> because the flag is off.</p>
+          <% if snapshot["rules"].any? || snapshot["default_weights"] %><p class="mt-1 text-ink-2">Its <%= snapshot["rules"].any? ? pluralize(snapshot["rules"].size, "rule") : "rollout" %> will apply again when it is turned on.</p><% end %>
+        <% end %>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Recent versions in <%= current_environment.name %></h2><%= link_to "Full history", history_flag_path(key: @flag.key), class: "link" %></div>
+      <ul class="rows">
+        <% @versions.each do |version| %>
+          <li class="flex flex-wrap items-baseline gap-x-3 px-4 py-2.5">
+            <%= link_to "Version #{version.version_number}", version_flag_path(key: @flag.key, number: version.version_number), class: "row-link" %>
+            <span class="text-ink-2"><%= kind_label(version.change_kind) %> by <%= version.author_name %></span>
+            <span class="ml-auto text-ink-3"><%= time_ago(version.created_at) %></span>
+            <% if version.reason.present? %><p class="w-full text-ink-2"><%= version.reason %></p><% end %>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Use it in code</h2><%= link_to "SDK guide", docs_page_path(page: "sdks"), class: "link" %></div>
+      <div class="panel-body grid gap-4">
+        <% { "Ruby" => :ruby, "TypeScript" => :typescript, "curl" => :curl }.each do |label, language| %>
+          <%= render "shared/code", label: label, code: snippet(language, @flag) %>
+        <% end %>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid grid-cols-1 gap-5">
+    <section class="panel">
+      <div class="panel-head"><h2>Every environment</h2></div>
+      <ul class="rows">
+        <% @configs.each do |config| %>
+          <li class="flex items-center justify-between gap-3 px-4 py-2.5">
+            <%= link_to config.environment.name, flag_path(env_key: config.environment.key, key: @flag.key), class: "row-link", "aria-current": config == @config || nil %>
+            <span class="flex items-center gap-2"><span class="text-ink-3">v<%= config.current_version.version_number %></span><%= on_off(config.enabled) %></span>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Has the last change taken effect?</h2></div>
+      <% event = @config.propagation_event %>
+      <% delivered = event.nil? || event.processed_at.present? %>
+      <ul class="rows">
+        <li class="px-4 py-2.5"><p class="flex items-center justify-between gap-2">Evaluation API<%= badge "In effect", tone: "good", icon_name: :check %></p><p class="hint">Reads version <%= @config.current_version.version_number %> from the database on every request.</p></li>
+        <li class="px-4 py-2.5"><p class="flex items-center justify-between gap-2">Open dashboards<%= delivered ? badge("Notified", tone: "good", icon_name: :check) : badge("Queued", tone: "warn", icon_name: :clock) %></p>
+          <% unless delivered %><p class="hint"><%= event.attempts.zero? ? "Waiting for the background worker." : "Tried #{pluralize(event.attempts, 'time')}. The worker will try again." %></p><% end %></li>
+        <li class="px-4 py-2.5"><p>SDKs with a last-known cache</p><p class="hint">Only if they can't reach the API: they may serve an older value until their cache limit runs out.</p></li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Evaluations, last 24 hours</h2></div>
+      <% totals = @summary.totals %>
+      <div class="panel-body">
+        <% if totals.count.zero? %>
+          <p class="text-ink-2">Nobody has asked for this flag in <%= current_environment.name %>.</p>
+        <% else %>
+          <p class="text-xl font-semibold tabular-nums"><%= number_with_delimiter(totals.count) %></p>
+          <p class="mb-2 text-ink-2"><%= share_text(totals.errors, totals.count) %> with errors</p>
+          <p class="flex flex-wrap items-center gap-2"><%= link_to "See which variations", analytics_flag_path(key: @flag.key), class: "link" %><%= render "shared/simulated" %></p>
+        <% end %>
+      </div>
+    </section>
+
+    <section class="panel panel-body">
+      <h2>About</h2>
+      <p class="mt-1 text-ink-2 whitespace-pre-line"><%= @flag.description.presence || "No description." %></p>
+      <dl class="mt-3 grid gap-1.5">
+        <div class="flex justify-between gap-3"><dt class="text-ink-3">Owner</dt><dd><%= @flag.owner&.name || "Nobody" %></dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-ink-3">Lifecycle</dt><dd><%= @flag.lifecycle.humanize %></dd></div>
+        <% if @flag.tags.any? %><div class="flex justify-between gap-3"><dt class="text-ink-3">Tags</dt><dd class="flex flex-wrap justify-end gap-1"><% @flag.tags.each do |tag| %><%= link_to tag, flags_path(tag: tag), class: "tag" %><% end %></dd></div><% end %>
+        <div class="flex justify-between gap-3"><dt class="text-ink-3">Created</dt><dd><%= time_ago(@flag.created_at) %></dd></div>
+      </dl>
+    </section>
+
+    <% if policy(@flag).archive? && !@flag.archived? %>
+      <section class="panel panel-body" id="archive">
+        <h2>Archive</h2>
+        <p class="mb-3 mt-1 text-ink-2">Once your code no longer asks for it. Callers that still do get the off variation.</p>
+        <%= render "shared/dialog", title: "Archive #{@flag.key}", button: "Archive flag", button_class: "btn btn-danger" do %>
+          <p class="mb-3">It stops being editable in every environment. Its history stays, and you can restore it.</p>
+          <%= form_with url: archive_flag_path(key: @flag.key), data: { controller: "confirm-text", confirm_text_phrase_value: @flag.key } do |form| %>
+            <%= form.label :confirmation, class: "label" do %>Type <code><%= @flag.key %></code> to confirm<% end %>
+            <%= form.text_field :confirmation, class: "input font-mono", autocomplete: "off", data: { confirm_text_target: "input", action: "input->confirm-text#check" } %>
+            <%= render "shared/dialog_actions", form: form, submit: "Archive flag", submit_class: "btn btn-stop", data: { confirm_text_target: "button" } %>
+          <% end %>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
+</div>

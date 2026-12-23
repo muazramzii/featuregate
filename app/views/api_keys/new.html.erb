@@ -1,0 +1,14 @@
+<h1 class="mb-4"><%= page_title "New API key for #{current_environment.name}" %></h1>
+<%# A full page load: the answer shows the secret once and is never cached. %>
+<%= form_with model: @key, url: api_keys_path, scope: :api_key, method: :post, data: { turbo: false }, class: "panel panel-body grid max-w-xl gap-4" do |form| %>
+  <%= problem_list @problems, title: "The key was not created" %>
+  <div><%= form.label :name, class: "label" %><%= form.text_field :name, class: "input", required: true, maxlength: 120, autofocus: true, placeholder: "The app that will use it" %></div>
+  <fieldset class="grid gap-2">
+    <legend class="label">It can</legend>
+    <% { "evaluate" => "Evaluate flags", "events" => "Report evaluations an SDK served from its cache" }.each do |scope, label| %>
+      <label class="flex gap-2"><%= check_box_tag "api_key[scopes][]", scope, @key.scopes.include?(scope), id: "scope_#{scope}", class: "check" %><span><%= label %></span></label>
+    <% end %>
+  </fieldset>
+  <div><%= form.label :expires_in, "Stops working", class: "label" %><%= form.select :expires_in, ApiKeysController::EXPIRY.map(&:reverse), {}, class: "input" %></div>
+  <div class="flex gap-2"><%= form.button "Create key", name: nil, class: "btn btn-primary" %><%= link_to "Cancel", api_keys_path, class: "btn" %></div>
+<% end %>

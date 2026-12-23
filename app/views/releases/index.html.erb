@@ -1,0 +1,30 @@
+<h1><%= page_title "Releases" %></h1>
+<p class="mb-4 mt-1 text-ink-2">Production changes and rollouts for every environment of <%= current_project.name %>.</p>
+<nav class="tabs mb-5" aria-label="Release state">
+  <% ReleasesController::VIEWS.each do |key, view| %>
+    <%= link_to releases_path(view: key), class: "tab", "aria-current": ("page" if key == @view) do %><%= view[:label] %><% if key == "review" && @review_count.positive? %> <span class="tabular-nums">(<%= @review_count %>)</span><% end %><% end %>
+  <% end %>
+</nav>
+<section class="panel">
+  <% if @page.any? %>
+    <ul class="rows">
+      <% @page.records.each do |release| %>
+        <li class="px-4 py-3">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <%= link_to release_path(release), class: "row-link" do %><code><%= release.feature_flag.key %></code>: <%= release.title %><% end %>
+            <%= environment_badge(release.environment) %><%= state_badge(release.state) %>
+            <span class="ml-auto text-ink-3"><%= time_ago(release.created_at) %></span>
+          </div>
+          <p class="text-ink-2"><%= release.author.name %>: <%= release.reason %></p>
+        </li>
+      <% end %>
+    </ul>
+    <%= render "shared/pager", page: @page %>
+  <% else %>
+    <div class="empty">
+      <% { "review" => [ "Nothing is waiting for review", "Production changes land here when someone submits them from a flag's Targeting tab." ],
+           "open" => [ "Nothing is in progress", "Drafts, approved changes and running rollouts are listed here." ],
+           "closed" => [ "No closed releases yet", "Applied, rejected and cancelled work is listed here." ] }.fetch(@view).then do |title, text| %><strong><%= title %></strong><p><%= text %></p><% end %>
+    </div>
+  <% end %>
+</section>

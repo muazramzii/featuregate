@@ -1,0 +1,20 @@
+<p>Put a flag around new code, then decide here who sees it. Your app asks FeatureGate for a value and always has a fallback of its own.</p>
+<h2>1. Create a flag</h2>
+<p>Under <%= link_to "Feature Flags", new_flag_path, class: "link" %>, create a boolean flag such as <code>new-checkout</code>. It starts switched off in every environment.</p>
+<h2>2. Create a key for staging</h2>
+<p>Switch to staging and open <%= link_to "API Keys", api_keys_path, class: "link" %>. A key belongs to one environment, so your app never has to say which one it is in. Store it as <code>FEATUREGATE_API_KEY</code> on your server.</p>
+<h2>3. Ask for the value</h2>
+<%= render "shared/code", label: "curl", code: <<~SH %>
+  curl -X POST #{request.base_url}/api/v1/evaluate \\
+    -H "Authorization: Bearer $FEATUREGATE_API_KEY" \\
+    -H "Content-Type: application/json" \\
+    -d '{"flag_key":"new-checkout","context":{"targeting_key":"demo-123","plan":"pro"},"default":false}'
+SH
+<p>You get <code>"value": false</code> with the reason <code>OFF</code>. Turn the flag on in staging and send the same request again to see it change.</p>
+<h2>4. Release it</h2>
+<ol>
+  <li>In production, change the flag's Targeting and submit it for review.</li>
+  <li>An owner or release manager other than you reads the exact differences, approves them and applies the change.</li>
+  <li>Plan a rollout to raise the percentage in steps, by hand or on a schedule.</li>
+  <li>If something goes wrong, the kill switch turns the flag off without review.</li>
+</ol>

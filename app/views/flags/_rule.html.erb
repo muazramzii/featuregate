@@ -1,0 +1,27 @@
+<%# locals: (id:, rule:, number:) %>
+<% base = "targeting[rules][#{id}]" %>
+<li class="grid gap-3 p-4">
+  <input type="hidden" name="<%= base %>[id]" value="<%= rule["id"] %>">
+  <div class="flex items-end gap-2">
+    <div class="grow">
+      <label class="label" for="rule_<%= id %>_name">Rule <span data-row-number><%= number %></span></label>
+      <input id="rule_<%= id %>_name" name="<%= base %>[name]" value="<%= rule["name"] %>" class="input" maxlength="120" required placeholder="Who is this for?">
+    </div>
+    <button type="button" class="btn btn-quiet btn-icon" data-action="rows#up" data-row-up aria-label="Move this rule up"><%= icon :up %></button>
+    <button type="button" class="btn btn-quiet btn-icon" data-action="rows#down" data-row-down aria-label="Move this rule down"><%= icon :down %></button>
+    <button type="button" class="btn btn-quiet btn-icon" data-action="rows#remove" data-row-remove aria-label="Remove this rule"><%= icon :close %></button>
+  </div>
+  <fieldset data-controller="rows" data-rows-min-value="1" data-rows-max-value="<%= Snapshots::ConditionRules::MAX_CONDITIONS %>" data-rows-placeholder-value="NEW_CONDITION">
+    <legend class="label">If all of these are true</legend>
+    <ul class="grid gap-2" data-rows-target="list"><% rule["conditions"].each_with_index do |condition, index| %><%= render "shared/condition", prefix: "#{base}[conditions]", id: "c#{index}", dom: "rule_#{id}_c#{index}", condition: condition, segments: @segments %><% end %></ul>
+    <template data-rows-target="template"><%= render "shared/condition", prefix: "#{base}[conditions]", id: "NEW_CONDITION", dom: "rule_#{id}_NEW_CONDITION", condition: { "operator" => "equals" }, segments: @segments %></template>
+    <button type="button" class="btn btn-quiet mt-1" data-action="rows#add" data-rows-target="add"><%= icon :plus %>Add condition</button>
+  </fieldset>
+  <div data-controller="weights" class="grid gap-3">
+    <div>
+      <label class="label" for="rule_<%= id %>_serve">Serve</label>
+      <select id="rule_<%= id %>_serve" name="<%= base %>[serve]" class="input max-w-xs" data-weights-target="mode" data-action="weights#update"><%= options_for_select(@snapshot["variations"].pluck("key") + [ [ "Split by percentage", "rollout" ] ], rule["serve"]["weights"] ? "rollout" : rule["serve"]["variation"]) %></select>
+    </div>
+    <%= render "flags/weights", prefix: "#{base}[weights]", id: "rule_#{id}", weights: rule["serve"]["weights"] || { @snapshot["variations"].first["key"] => 10_000 } %>
+  </div>
+</li>

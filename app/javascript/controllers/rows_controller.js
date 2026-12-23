@@ -16,6 +16,7 @@ export default class extends Controller {
     const id = `n${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
     this.listTarget.insertAdjacentHTML("beforeend", this.templateTarget.innerHTML.replaceAll(this.placeholderValue, id))
     this.refresh()
+    this.changed()
     this.rows.at(-1).querySelector("input:not([type=hidden]), select, textarea")?.focus()
   }
 
@@ -24,6 +25,7 @@ export default class extends Controller {
     const next = row.nextElementSibling ?? row.previousElementSibling
     row.remove()
     this.refresh()
+    this.changed()
     this.announce("Removed")
     ;(next?.querySelector("input:not([type=hidden]), select, button") ?? (this.hasAddTarget && this.addTarget))?.focus()
   }
@@ -42,6 +44,7 @@ export default class extends Controller {
     const button = event.currentTarget
     action()
     this.refresh()
+    this.changed()
     button.focus()
     this.announce(`Moved to position ${this.rows.indexOf(this.rowFor({ currentTarget: button })) + 1} of ${this.rows.length}`)
   }
@@ -51,12 +54,22 @@ export default class extends Controller {
     rows.forEach((row, index) => {
       const number = row.querySelector("[data-row-number]")
       if (number) number.textContent = index + 1
-      row.querySelectorAll(":scope [data-row-up]").forEach((button) => { if (this.rowFor({ currentTarget: button }) === row) button.disabled = index === 0 })
-      row.querySelectorAll(":scope [data-row-down]").forEach((button) => { if (this.rowFor({ currentTarget: button }) === row) button.disabled = index === rows.length - 1 })
-      row.querySelectorAll(":scope [data-row-remove]").forEach((button) => { if (this.rowFor({ currentTarget: button }) === row) button.disabled = rows.length <= this.minValue })
+      this.own(row, "[data-row-up]").forEach((button) => { button.disabled = index === 0 })
+      this.own(row, "[data-row-down]").forEach((button) => { button.disabled = index === rows.length - 1 })
+      this.own(row, "[data-row-remove]").forEach((button) => { button.disabled = rows.length <= this.minValue })
     })
     if (this.hasEmptyTarget) this.emptyTarget.hidden = rows.length > 0
     if (this.hasAddTarget) this.addTarget.disabled = rows.length >= this.maxValue
+  }
+
+  // Tells the surrounding form that something changed without an input event.
+  changed() {
+    this.element.dispatchEvent(new Event("change", { bubbles: true }))
+  }
+
+  // Leaves out buttons that belong to a list nested inside this one.
+  own(row, selector) {
+    return Array.from(row.querySelectorAll(selector)).filter((button) => button.closest("[data-controller~=rows]") === this.element)
   }
 
   announce(message) {

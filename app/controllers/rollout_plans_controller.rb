@@ -74,7 +74,7 @@ class RolloutPlansController < ReleaseRecordController
   end
 
   def submitted_rows
-    rows = params.permit(steps: {}).fetch(:steps, {}).to_h.values.grep(Hash)
+    rows = params.permit(steps: {})[:steps].to_h.values.grep(Hash)
     rows.first(RolloutPlan::MAX_STEPS + 1).map { |row| Row.new(percent: row[:percent].to_s, time: row[:time].to_s) }
   end
 

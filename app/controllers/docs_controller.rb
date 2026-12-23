@@ -3,7 +3,6 @@ class DocsController < WorkspaceController
 
   def show
     authorize current_organization, :show?
-    @page = params[:page]
-    raise ActiveRecord::RecordNotFound unless PAGES.key?(@page)
+    @page = PAGES.keys.find { |page| page == params[:page] } || raise(ActiveRecord::RecordNotFound)
   end
 end

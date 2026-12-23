@@ -1,0 +1,44 @@
+<div class="mb-1 flex flex-wrap items-center justify-between gap-3">
+  <h1><%= page_title "API keys for #{current_environment.name}" %></h1>
+  <% if policy(current_environment.api_keys.new).create? %><%= link_to new_api_key_path, class: "btn btn-primary" do %><%= icon :plus %>New key<% end %><% end %>
+</div>
+<p class="mb-4 text-ink-2">A key reads flags in this environment only. Use it on a server: anyone who can see it can evaluate every flag here.</p>
+<section class="panel">
+  <% if @page.any? %>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Key</th><th scope="col">Can</th><th scope="col">State</th><th scope="col">Last used</th><th scope="col" class="max-md:hidden">Created by</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+          <% @page.records.each do |key| %>
+            <tr>
+              <td><span class="font-semibold"><%= key.name %></span><code class="block text-ink-2">fgk_<%= key.public_prefix %>_…</code></td>
+              <td class="text-ink-2"><%= key.scopes.map { |scope| scope == "evaluate" ? "Evaluate flags" : "Send SDK events" }.join(", ") %></td>
+              <td><%= key.status == "active" ? badge("Active", tone: "good", icon_name: :check) : state_badge(key.status) %><% if key.status == "active" && key.expires_at %><span class="block text-ink-3">Expires <%= time_ago(key.expires_at) %></span><% end %></td>
+              <td class="whitespace-nowrap text-ink-2"><%= time_ago(key.last_used_at) %></td>
+              <td class="text-ink-2 max-md:hidden"><%= key.created_by&.name || "Removed member" %><span class="block text-ink-3"><%= time_ago(key.created_at) %></span></td>
+              <td><% if key.status == "active" && policy(key).update? %>
+                <div class="flex justify-end gap-2">
+                  <%= render "shared/dialog", title: "Rotate #{key.name}", button: "Rotate", button_label: "Rotate #{key.name}" do %>
+                    <p class="mb-3">Creates a new key with the same name and permissions.</p>
+                    <%= form_with url: rotate_api_key_path(key), data: { turbo: false } do |form| %>
+                      <%= form.label :grace, "The old key should", for: "grace_#{key.id}", class: "label" %>
+                      <%= form.select :grace, ApiKeysController::GRACE.map { |value, label| [ label.downcase, value ] }, { selected: "24" }, id: "grace_#{key.id}", class: "input" %>
+                      <%= render "shared/dialog_actions", form: form, submit: "Rotate key" %>
+                    <% end %>
+                  <% end %>
+                  <%= render "shared/dialog", title: "Revoke #{key.name}", button: "Revoke", button_class: "btn btn-danger", button_label: "Revoke #{key.name}" do %>
+                    <p>Apps that use it get 401 from the next request and fall back to their own default values. This can't be undone.</p>
+                    <%= form_with url: revoke_api_key_path(key) do |form| %><%= render "shared/dialog_actions", form: form, submit: "Revoke key", submit_class: "btn btn-stop" %><% end %>
+                  <% end %>
+                </div>
+              <% end %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <%= render "shared/pager", page: @page %>
+  <% else %>
+    <div class="empty"><strong>No keys for <%= current_environment.name %></strong><p>Create one for each app that reads flags here, so you can replace them one at a time.</p></div>
+  <% end %>
+</section>

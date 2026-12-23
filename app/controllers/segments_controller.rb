@@ -68,7 +68,7 @@ class SegmentsController < ProjectController
 
   def parsed_conditions
     problems = []
-    rows = params.permit(conditions: {}).fetch(:conditions, {}).to_h
+    rows = params.permit(conditions: {})[:conditions].to_h
     conditions = Flags::ConditionParams.new(rows, project: current_project, label: "Segment", errors: problems).to_a
     raise DomainError::Invalid, problems if problems.any?
 

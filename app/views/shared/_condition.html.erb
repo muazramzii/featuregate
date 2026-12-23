@@ -1,0 +1,42 @@
+<%# locals: (prefix:, id:, dom:, condition:, segments: nil) %>
+<% base = "#{prefix}[#{id}]" %>
+<% operator = condition["type"] == "segment" ? "in_segment" : condition["operator"] %>
+<% kind = TargetingHelper::OPERATOR_KINDS.fetch(operator, "scalar") %>
+<li class="flex flex-wrap items-start gap-2 rounded-md bg-sunken p-2" data-controller="condition">
+  <div class="min-w-32 grow basis-36" data-condition-target="part" data-kinds="scalar list number exists">
+    <label class="sr-only" for="<%= dom %>_attribute">Attribute</label>
+    <input id="<%= dom %>_attribute" name="<%= base %>[attribute]" value="<%= condition["attribute"] %>" class="input font-mono" maxlength="64" required placeholder="plan" autocapitalize="none" spellcheck="false">
+  </div>
+  <div class="grow basis-36">
+    <label class="sr-only" for="<%= dom %>_operator">Comparison</label>
+    <select id="<%= dom %>_operator" name="<%= base %>[operator]" class="input" data-condition-target="operator" data-action="condition#update"><%= operator_options(operator, segments: segments) %></select>
+  </div>
+  <div class="flex grow-2 basis-56 gap-2" data-condition-target="part" data-kinds="scalar">
+    <label class="sr-only" for="<%= dom %>_value">Value</label>
+    <input id="<%= dom %>_value" name="<%= base %>[value]" value="<%= condition_text(condition["value"]) if kind == "scalar" %>" class="input" required placeholder="pro">
+    <label class="sr-only" for="<%= dom %>_type">Value type</label>
+    <select id="<%= dom %>_type" name="<%= base %>[value_type]" class="input w-28!"><%= options_for_select([ [ "Text", "text" ], [ "Number", "number" ], [ "True/false", "boolean" ] ], condition_value_type(condition["value"])) %></select>
+  </div>
+  <div class="flex grow-2 basis-56 gap-2" data-condition-target="part" data-kinds="list">
+    <label class="sr-only" for="<%= dom %>_list">Values, one per line</label>
+    <textarea id="<%= dom %>_list" name="<%= base %>[value]" class="input min-h-16!" rows="2" required placeholder="One value per line"><%= condition_text(condition["value"]) if kind == "list" %></textarea>
+    <label class="sr-only" for="<%= dom %>_list_type">Value type</label>
+    <select id="<%= dom %>_list_type" name="<%= base %>[value_type]" class="input w-28!"><%= options_for_select([ [ "Text", "text" ], [ "Number", "number" ], [ "True/false", "boolean" ] ], condition_value_type(condition["value"])) %></select>
+  </div>
+  <div class="grow-2 basis-40" data-condition-target="part" data-kinds="number">
+    <label class="sr-only" for="<%= dom %>_number">Number</label>
+    <input id="<%= dom %>_number" name="<%= base %>[value]" type="number" step="any" value="<%= condition["value"] if kind == "number" %>" class="input" required placeholder="0">
+  </div>
+  <div class="grow-2 basis-40" data-condition-target="part" data-kinds="exists">
+    <label class="sr-only" for="<%= dom %>_exists">Expected</label>
+    <select id="<%= dom %>_exists" name="<%= base %>[value]" class="input"><%= options_for_select([ [ "Yes, it was sent", "true" ], [ "No, it was not sent", "false" ] ], condition["value"].to_s) %></select>
+  </div>
+  <% unless segments.nil? %>
+    <div class="grow-2 basis-56" data-condition-target="part" data-kinds="segment">
+      <label class="sr-only" for="<%= dom %>_segment">Segment</label>
+      <select id="<%= dom %>_segment" name="<%= base %>[segment_version_id]" class="input" required><%= options_for_select(segments.map { |version| [ segment_version_label(version), version.id ] }, condition["segment_version_id"]) %></select>
+      <% if segments.empty? %><p class="hint mt-1">This project has no segments yet.</p><% end %>
+    </div>
+  <% end %>
+  <button type="button" class="btn btn-quiet btn-icon" data-action="rows#remove" data-row-remove aria-label="Remove this condition"><%= icon :close %></button>
+</li>

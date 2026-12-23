@@ -1,0 +1,17 @@
+<%# locals: (form:, submit:, cancel:) %>
+<div>
+  <%= form.label :name, class: "label" %>
+  <%= form.text_field :name, class: "input", required: true, maxlength: 120, placeholder: "Internal staff" %>
+</div>
+<div>
+  <%= form.label :description, "Description (optional)", class: "label" %>
+  <%= form.text_area :description, class: "input", maxlength: 2000 %>
+</div>
+<fieldset data-controller="rows" data-rows-min-value="1" data-rows-max-value="<%= Snapshots::ConditionRules::MAX_CONDITIONS %>">
+  <legend class="label">Someone is in this segment if all of these are true</legend>
+  <ul class="grid gap-2" data-rows-target="list"><% (@conditions.presence || [ { "operator" => "equals" } ]).each_with_index do |condition, index| %><%= render "shared/condition", prefix: "conditions", id: "c#{index}", dom: "segment_c#{index}", condition: condition %><% end %></ul>
+  <template data-rows-target="template"><%= render "shared/condition", prefix: "conditions", id: "NEW_ROW", dom: "segment_NEW_ROW", condition: { "operator" => "equals" } %></template>
+  <button type="button" class="btn btn-quiet mt-1" data-action="rows#add" data-rows-target="add"><%= icon :plus %>Add condition</button>
+  <p class="sr-only" aria-live="polite" data-rows-target="status"></p>
+</fieldset>
+<div class="flex gap-2"><%= form.button submit, name: nil, class: "btn btn-primary" %><%= link_to "Cancel", cancel, class: "btn" %></div>

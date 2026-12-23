@@ -1,0 +1,26 @@
+<p>JSON over HTTPS. Send an environment key as a bearer token. The full description is in <code>docs/api/openapi.yaml</code> in the repository.</p>
+<h2>Evaluate one flag</h2>
+<%= render "shared/code", label: "POST /api/v1/evaluate", code: <<~JSON %>
+  {"flag_key": "new-checkout", "context": {"targeting_key": "demo-123", "country": "MY"}, "default": false}
+JSON
+<%= render "shared/code", label: "Response", code: '{"value": true, "variation_key": "on", "reason": "ROLLOUT", "version": 3}' %>
+<ul>
+  <li><code>targeting_key</code> is a stable id for the person or account. Without it, percentage rollouts serve the default variation.</li>
+  <li>Other attributes are strings, numbers or booleans: at most <%= Evaluation::Context::MAX_ATTRIBUTES %>, each up to <%= Evaluation::Context::MAX_STRING_BYTES %> bytes. They are used for the decision and then dropped.</li>
+  <li><code>default</code> comes back as the value if the flag does not exist.</li>
+</ul>
+<h2>Evaluate up to <%= Api::V1::EvaluationsController::MAX_BATCH %> flags</h2>
+<%= render "shared/code", label: "POST /api/v1/evaluate/batch", code: <<~JSON %>
+  {"context": {"targeting_key": "demo-123"}, "flags": [{"flag_key": "new-checkout", "default": false}, {"flag_key": "checkout-button", "default": "control"}]}
+JSON
+<h2>Reasons</h2>
+<div class="table-wrap panel"><table class="table"><thead><tr><th scope="col">Reason</th><th scope="col">Meaning</th></tr></thead><tbody>
+  <% ReleasesHelper::REASONS.each do |reason, text| %><tr><td><code><%= reason %></code></td><td><%= text %></td></tr><% end %>
+  <tr><td><code>INVALID_CONTEXT</code></td><td>The context was malformed. Sent with status 422 instead of a value.</td></tr>
+</tbody></table></div>
+<h2>Errors</h2>
+<%= render "shared/code", label: "Error body", code: '{"error": {"code": "insufficient_scope", "message": "...", "request_id": "..."}}' %>
+<div class="table-wrap panel"><table class="table"><thead><tr><th scope="col">Status</th><th scope="col">When</th></tr></thead><tbody>
+  <% { 400 => "The body is not valid JSON.", 401 => "The key is missing, wrong, expired or revoked.", 403 => "The key does not have the scope this endpoint needs.", 413 => "The body is larger than #{Api::V1::BaseController::MAX_BODY_BYTES / 1024} KB.",
+       422 => "A field is missing or has the wrong type.", 429 => "Too many requests. Wait for the number of seconds in Retry-After." }.each do |status, text| %><tr><td><code><%= status %></code></td><td><%= text %></td></tr><% end %>
+</tbody></table></div>

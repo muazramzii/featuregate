@@ -6,7 +6,7 @@ module Snapshots
 
     def condition(condition, redact: false)
       if condition["type"] == "segment"
-        return "is in segment #{condition['segment_key']} (v#{condition['segment_version']})"
+        return "in segment #{condition['segment_key']} (v#{condition['segment_version']})"
       end
 
       label = ConditionRules::OPERATOR_LABELS.fetch(condition["operator"])
@@ -22,21 +22,25 @@ module Snapshots
       items.map { |item| item.is_a?(String) ? "\"#{item}\"" : item.to_s }.join(", ")
     end
 
-    def serve(serve)
-      serve["variation"] || weights(serve["weights"])
+    def serve(serve, keys: [])
+      serve["variation"] || weights(serve["weights"], keys: keys)
     end
 
-    def weights(weights)
-      weights.map { |key, points| "#{Weights.percent(points)}% #{key}" }.join(", ")
+    # JSONB does not keep the order of keys, so callers that know the variations
+    # pass them to get "10% on, 90% off" in the order people see elsewhere.
+    def weights(weights, keys: [])
+      weights.slice(*(keys | weights.keys)).map { |key, points| "#{Weights.percent(points)}% #{key}" }.join(", ")
     end
 
     def default(snapshot)
-      snapshot["default_weights"] ? weights(snapshot["default_weights"]) : snapshot["default_variation"]
+      snapshot["default_weights"] ? weights(snapshot["default_weights"], keys: variation_keys(snapshot)) : snapshot["default_variation"]
     end
 
-    def rule(rule, redact: false)
+    def variation_keys(snapshot) = snapshot["variations"].pluck("key")
+
+    def rule(rule, keys: [], redact: false)
       conditions = rule["conditions"].map { |item| condition(item, redact: redact) }.join(" and ")
-      "#{rule['name']}: if #{conditions}, serve #{serve(rule['serve'])}"
+      "#{rule['name']}: if #{conditions}, serve #{serve(rule['serve'], keys: keys)}"
     end
 
     # What the audit log keeps. Operands can be customer identifiers, so the
@@ -48,7 +52,7 @@ module Snapshots
         "enabled" => snapshot["enabled"],
         "default" => default(snapshot),
         "off_variation" => snapshot["off_variation"],
-        "rules" => snapshot["rules"].map { |item| rule(item, redact: true) }
+        "rules" => snapshot["rules"].map { |item| rule(item, keys: variation_keys(snapshot), redact: true) }
       }
     end
   end

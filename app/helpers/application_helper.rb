@@ -23,7 +23,7 @@ module ApplicationHelper
     in [ "flags", "update_targeting" ] then targeting_flag_path(env_key: environment.key, key: @flag.key)
     in [ "api_keys", _ ] then api_keys_path(env_key: environment.key)
     in [ "flags" | "segments" => name, "create" ] then url_for(controller: name, action: "new", env_key: environment.key)
-    in [ _, _ ] if request.get? then url_for(request.query_parameters.except(:page).merge(request.path_parameters, env_key: environment.key, only_path: true))
+    in [ _, _ ] if request.get? || request.head? then url_for(request.query_parameters.except(:page).merge(request.path_parameters, env_key: environment.key, only_path: true))
     else overview_path(env_key: environment.key)
     end
   end

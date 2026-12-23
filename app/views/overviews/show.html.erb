@@ -34,7 +34,7 @@
     </div>
   </section>
 
-  <div class="grid gap-5">
+  <div class="grid grid-cols-1 gap-5">
     <section class="panel">
       <div class="panel-head"><h2>Waiting for review</h2><% if @pending_count > @pending.size %><%= link_to "All #{@pending_count}", releases_path, class: "link" %><% end %></div>
       <% if @pending.any? %>

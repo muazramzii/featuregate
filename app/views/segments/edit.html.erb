@@ -1,0 +1,7 @@
+<h1 class="mb-4"><%= page_title "Edit #{@segment.key}" %></h1>
+<%= form_with model: @segment, url: segment_path(key: @segment.key), scope: :segment, method: :patch, class: "panel panel-body grid max-w-3xl gap-4" do |form| %>
+  <%= problem_list @problems %>
+  <div class="notice"><%= icon :alert %><p>Changing the conditions creates a new version. Flags that use this segment stay on the version they were set up with, so nothing changes for anyone until you update those flags.</p></div>
+  <%= hidden_field_tag :base_version, @base_version, id: nil %>
+  <%= render "segments/form", form: form, submit: "Save segment", cancel: segment_path(key: @segment.key) %>
+<% end %>

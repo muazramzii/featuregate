@@ -1,0 +1,25 @@
+<%# locals: (result:) %>
+<%= turbo_frame_tag "preview_result" do %>
+  <div aria-live="polite">
+    <% if result.ok? %>
+      <% decision = result.decision %>
+      <p class="text-ink-2">This context gets</p>
+      <p class="text-lg font-semibold"><code class="text-lg!"><%= decision.variation_key %></code></p>
+      <pre class="code-block my-2 py-2!"><%= decision.value.is_a?(Hash) || decision.value.is_a?(Array) ? JSON.pretty_generate(decision.value) : JSON.generate(decision.value) %></pre>
+      <p><code class="font-semibold"><%= decision.reason %></code> <span class="text-ink-2"><%= reason_text(decision.reason) %></span></p>
+      <% if decision.trace.any? %>
+        <ol class="mt-3 grid gap-1.5 border-t border-line pt-3">
+          <% decision.trace.each do |step| %>
+            <% if step.key?(:rule) %>
+              <li class="flex items-center gap-2"><%= step[:matched] ? badge("Matched", tone: "good", icon_name: :check) : badge("No match", icon_name: :close) %><span><%= step[:rule] %></span></li>
+            <% else %>
+              <li class="text-ink-2">The targeting key falls in bucket <span class="tabular-nums font-semibold text-ink"><%= number_with_delimiter(step[:bucket]) %></span> of 10,000, against <%= Snapshots::Describer.weights(step[:weights], keys: result.variation_keys) %>.</li>
+            <% end %>
+          <% end %>
+        </ol>
+      <% end %>
+    <% else %>
+      <div class="notice notice-bad"><%= icon :alert %><p><%= result.error %></p></div>
+    <% end %>
+  </div>
+<% end %>

@@ -1,0 +1,14 @@
+<%# locals: (entries:) %>
+<% if entries.any? %>
+  <dl class="grid gap-3">
+    <% entries.each do |entry| %>
+      <div>
+        <dt class="font-semibold"><%= entry.label %></dt>
+        <% if entry.before %><dd class="diff-cell diff-before mt-1"><span aria-hidden="true">−</span><span><span class="sr-only">Before: </span><%= entry.before %></span></dd><% end %>
+        <% if entry.after %><dd class="diff-cell diff-after mt-1"><span aria-hidden="true">+</span><span><span class="sr-only">After: </span><%= entry.after %></span></dd><% end %>
+      </div>
+    <% end %>
+  </dl>
+<% else %>
+  <p class="text-ink-2">No differences.</p>
+<% end %>

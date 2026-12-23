@@ -1,0 +1,14 @@
+<%# locals: (prefix:, id:, weights:) %>
+<div data-weights-target="panel">
+  <div class="flex flex-wrap items-end gap-3">
+    <% @snapshot["variations"].each do |variation| %>
+      <% key = variation["key"] %>
+      <div>
+        <label class="label flex items-center gap-1.5" for="<%= id %>_weight_<%= key %>"><span class="swatch <%= variation_slot(@flag, key) %>"></span><code><%= key %></code></label>
+        <span class="flex items-center gap-1.5"><input id="<%= id %>_weight_<%= key %>" name="<%= prefix %>[<%= key %>]" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="<%= Snapshots::Weights.percent(weights.fetch(key, 0)) %>" class="input w-24!" data-weights-target="input" data-action="input->weights#showTotal"><span class="text-ink-2">%</span></span>
+      </div>
+    <% end %>
+    <button type="button" class="btn btn-quiet" data-action="weights#even">Split evenly</button>
+  </div>
+  <p class="mt-1.5 text-ink-2" data-weights-target="total" aria-live="polite"></p>
+</div>

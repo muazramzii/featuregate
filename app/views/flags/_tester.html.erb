@@ -1,0 +1,14 @@
+<%# locals: (url:, form_id: nil, note:) %>
+<section class="panel">
+  <div class="panel-head"><h2>Test with a sample context</h2></div>
+  <div class="panel-body">
+    <% fields = capture do %>
+      <label class="label" for="preview_context">Context (JSON)</label>
+      <textarea id="preview_context" name="context" rows="6" class="input font-mono" spellcheck="false" form="<%= form_id || "preview_form" %>"><%= sample_context %></textarea>
+      <p class="hint mb-3 mt-1"><%= note %></p>
+      <button type="submit" class="btn w-full" form="<%= form_id || "preview_form" %>" formaction="<%= url %>" formmethod="post" formnovalidate data-turbo-frame="preview_result" data-preview>Test</button>
+    <% end %>
+    <% if form_id %><%= fields %><% else %><%= form_with(url: url, id: "preview_form") { fields } %><% end %>
+    <div class="mt-4"><%= turbo_frame_tag "preview_result" %></div>
+  </div>
+</section>

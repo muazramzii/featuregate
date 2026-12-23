@@ -1,0 +1,15 @@
+<%# locals: (snapshot:) %>
+<ol class="grid gap-4">
+  <% snapshot["rules"].each_with_index do |rule, index| %>
+    <li>
+      <p class="font-semibold"><%= index + 1 %>. <%= rule["name"] %></p>
+      <p class="text-ink-2">If <%= rule["conditions"].map { |condition| Snapshots::Describer.condition(condition) }.to_sentence %></p>
+      <%= render "flags/outcome", serve: rule["serve"] %>
+    </li>
+  <% end %>
+  <li>
+    <p class="font-semibold"><%= snapshot["rules"].any? ? "Everyone else" : "Everyone" %></p>
+    <%= render "flags/outcome", serve: snapshot["default_weights"] ? { "weights" => snapshot["default_weights"] } : { "variation" => snapshot["default_variation"] } %>
+    <% if snapshot["default_weights"] %><p class="hint mt-1">Callers that send no targeting key get <code><%= snapshot["default_variation"] %></code>.</p><% end %>
+  </li>
+</ol>

@@ -1,0 +1,9 @@
+<div class="grid items-start gap-6 lg:grid-cols-[11rem_minmax(0,1fr)]">
+  <nav aria-label="Documentation" class="flex gap-1 overflow-x-auto lg:sticky lg:top-5 lg:flex-col">
+    <% DocsController::PAGES.each do |page, title| %><%= link_to title, docs_page_path(page: page), class: "nav-link whitespace-nowrap", "aria-current": ("page" if page == @page) %><% end %>
+  </nav>
+  <article class="prose-doc min-w-0">
+    <h1><%= page_title DocsController::PAGES.fetch(@page) %></h1>
+    <%= render "docs/#{@page}" %>
+  </article>
+</div>

@@ -47,7 +47,7 @@ module Snapshots
       after = @after["rules"].index_by { |rule| rule["id"] }
       (before.keys | after.keys).filter_map do |id|
         label = "Rule \"#{(after[id] || before[id])['name']}\""
-        entry(label, before[id] && Describer.rule(before[id]), after[id] && Describer.rule(after[id]))
+        entry(label, before[id] && Describer.rule(before[id], keys: Describer.variation_keys(@before)), after[id] && Describer.rule(after[id], keys: Describer.variation_keys(@after)))
       end
     end
 

@@ -1,0 +1,24 @@
+<% page_title "Plan a rollout of #{@flag.key}" %>
+<h1 class="mb-1">Plan a rollout of <code class="text-[1.375rem]!"><%= @flag.key %></code></h1>
+<p class="mb-4 text-ink-2">In <%= current_environment.name %>, each step raises the share of everyone who isn't matched by a rule. People who already have the variation keep it.</p>
+<%= form_with url: rollout_plans_path(flag: @flag.key), class: "panel panel-body grid max-w-3xl gap-5" do |form| %>
+  <%= problem_list @problems, title: "The rollout was not created" %>
+  <% unless @config.enabled %><div class="notice notice-warn"><%= icon :alert %><p>This flag is off in <%= current_environment.name %>. Turn it on first, then plan the rollout.</p></div><% end %>
+  <%= hidden_field_tag :base_version_id, @base_version_id, id: nil %>
+  <div>
+    <%= form.label :variation, "Variation to roll out", class: "label" %>
+    <%= form.select :variation, options_for_select(@config.snapshot["variations"].pluck("key"), @variation), {}, class: "input max-w-xs font-mono" %>
+    <p class="hint mt-1">Now: <%= Snapshots::Describer.default(@config.snapshot) %></p>
+  </div>
+  <fieldset data-controller="rows" data-rows-min-value="1" data-rows-max-value="<%= RolloutPlan::MAX_STEPS %>">
+    <legend class="label">Steps</legend>
+    <p class="hint">Leave the time empty to run a step by hand. Times are UTC; it is now <%= Time.current.utc.strftime("%H:%M") %> UTC.</p>
+    <ol class="rows" data-rows-target="list"><% @rows.each_with_index do |row, index| %><%= render "rollout_plans/step", id: "s#{index}", row: row, number: index + 1 %><% end %></ol>
+    <template data-rows-target="template"><%= render "rollout_plans/step", id: "NEW_ROW", row: RolloutPlansController::Row.new(percent: "", time: ""), number: "" %></template>
+    <button type="button" class="btn btn-quiet mt-1" data-action="rows#add" data-rows-target="add"><%= icon :plus %>Add step</button>
+    <p class="sr-only" aria-live="polite" data-rows-target="status"></p>
+  </fieldset>
+  <%= render "shared/reason", form: form, value: @reason, label: "Why this rollout?" %>
+  <p class="text-ink-2">FeatureGate doesn't measure whether your app is healthy. Scheduled steps run on time unless someone cancels the rollout or uses the kill switch.</p>
+  <div class="flex gap-2"><%= form.button current_environment.production? ? "Submit for review" : "Start rollout", name: nil, class: "btn btn-primary" %><%= link_to "Cancel", targeting_flag_path(key: @flag.key), class: "btn" %></div>
+<% end %>

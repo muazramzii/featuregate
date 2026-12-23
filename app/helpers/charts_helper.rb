@@ -29,9 +29,14 @@ module ChartsHelper
     index && index < SLOTS ? "slot-#{index + 1}" : "slot-rest"
   end
 
+  # Weights in the order of the flag's variations, whatever order they were stored in.
+  def ordered_weights(flag, weights) = weights.slice(*(flag.flag_variations.map(&:key) | weights.keys))
+
+  def describe_weights(flag, weights) = Snapshots::Describer.weights(ordered_weights(flag, weights))
+
   def split_bar(flag, weights, label:)
     offset = 0
-    segments = weights.map do |key, points|
+    segments = ordered_weights(flag, weights).map do |key, points|
       rect = tag.rect(x: "#{offset / 100.0}%", y: 0, width: "#{points / 100.0}%", height: "100%", class: variation_slot(flag, key))
       offset += points
       rect

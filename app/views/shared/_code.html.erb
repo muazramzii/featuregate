@@ -1,0 +1,6 @@
+<%# locals: (label:, code:) %>
+<div data-controller="clipboard">
+  <div class="mb-1 flex items-center justify-between"><h3><%= label %></h3>
+    <button type="button" class="btn btn-quiet" data-action="clipboard#copy"><%= icon :copy %><span data-clipboard-target="label" aria-live="polite">Copy</span><span class="sr-only"> <%= label %> example</span></button></div>
+  <pre class="code-block" tabindex="0"><code data-clipboard-target="source"><%= code.strip %></code></pre>
+</div>

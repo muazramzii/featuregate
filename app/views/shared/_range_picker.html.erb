@@ -1,0 +1,4 @@
+<%# locals: (range:) %>
+<nav class="flex gap-1" aria-label="Time range">
+  <% Analytics::Range::ALL.each_value do |option| %><%= link_to option.label, url_for(range: option.key), class: [ "btn", ("bg-accent-soft! text-accent!" if option == range) ], "aria-current": option == range || nil %><% end %>
+</nav>

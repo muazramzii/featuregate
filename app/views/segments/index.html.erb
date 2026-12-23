@@ -1,0 +1,28 @@
+<div class="mb-1 flex flex-wrap items-center justify-between gap-3">
+  <h1><%= page_title "Segments" %></h1>
+  <% if policy(current_project.segments.new).create? && !current_project.archived? %><%= link_to new_segment_path, class: "btn btn-primary" do %><%= icon :plus %>New segment<% end %><% end %>
+</div>
+<p class="mb-4 text-ink-2">Groups you can reuse in any flag's rules, in every environment of <%= current_project.name %>.</p>
+<%= form_with url: segments_path, method: :get, class: "mb-4 flex flex-wrap items-end gap-3", data: { controller: "autosubmit" } do |form| %>
+  <div class="grow sm:max-w-xs"><%= form.label :q, "Key or name", class: "label" %><%= form.search_field :q, value: @query, class: "input" %></div>
+  <div><%= form.label :archived, "Show", class: "label" %><%= form.select :archived, options_for_select([ [ "In use or available", "" ], [ "Archived", "true" ] ], @archived ? "true" : ""), {}, class: "input", data: { action: "autosubmit#submit" } %></div>
+  <%= form.button "Search", name: nil, class: "btn" %>
+<% end %>
+<section class="panel">
+  <% if @page.any? %>
+    <ul class="rows">
+      <% @page.records.each do |segment| %>
+        <% version = segment.latest_version %>
+        <li class="px-4 py-3">
+          <div class="flex flex-wrap items-baseline gap-x-3"><%= link_to segment.name, segment_path(key: segment.key), class: "row-link" %><code class="text-ink-3"><%= segment.key %></code><span class="ml-auto text-ink-3">Version <%= version.version_number %>, <%= time_ago(version.created_at) %></span></div>
+          <p class="text-ink-2"><%= version.conditions.map { |condition| Snapshots::Describer.condition(condition) }.to_sentence.upcase_first %></p>
+        </li>
+      <% end %>
+    </ul>
+    <%= render "shared/pager", page: @page %>
+  <% elsif @query.present? || @archived %>
+    <div class="empty"><strong>No segments match</strong><p><%= link_to "Show all segments", segments_path, class: "link" %></p></div>
+  <% else %>
+    <div class="empty"><strong>No segments yet</strong><p>Define a group once, for example internal staff, and point several flags at it.</p></div>
+  <% end %>
+</section>

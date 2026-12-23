@@ -94,7 +94,7 @@ class FlagsController < ProjectController
     end
     render_preview(Evaluation::Preview.call(snapshot: snapshot, config: @config, json: params[:context]))
   rescue DomainError::Invalid => error
-    render_preview(Evaluation::Preview::Result.new(decision: nil, error: error.message))
+    render_preview(Evaluation::Preview::Result.new(error: error.message))
   end
 
   def toggle

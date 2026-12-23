@@ -63,7 +63,8 @@ module Releases
 
     def self.audit(plan, action, actor:, reason:)
       config = plan.flag_config
-      steps = plan.rollout_steps.reload.map { |step| "#{step.sequence}: #{Snapshots::Describer.weights(step.weights)} (#{step.state})" }
+      keys = Snapshots::Describer.variation_keys(config.snapshot)
+      steps = plan.rollout_steps.reload.map { |step| "#{step.sequence}: #{Snapshots::Describer.weights(step.weights, keys: keys)} (#{step.state})" }
       Audit.record!(organization: config.organization, actor: actor, action: action, resource: plan, reason: reason, project: config.project,
         environment: config.environment, label: "#{config.feature_flag.key} (#{config.environment.key})",
         after: { "state" => plan.state, "steps" => steps })
@@ -78,7 +79,7 @@ module Releases
       locked(:review?) do
         require_state!("pending_approval")
         @plan.update!(state: "active", reviewer: @membership.user, reviewed_at: Time.current)
-        self.class.audit(@plan, "rollout_plan.approved", actor: @membership.user, reason: @plan.reason)
+        self.class.audit(@plan, "rollout_plan.approved", actor: @membership.user, reason: "")
       end
     end
 
@@ -130,15 +131,16 @@ module Releases
         return
       end
 
+      share = Snapshots::Describer.weights(step.weights, keys: Snapshots::Describer.variation_keys(config.snapshot))
       version = Flags::ConfigWriter.new(config).commit(
         expected_version_id: @plan.expected_version_id, kind: "rollout_step", actor: actor,
-        reason: "Rollout step #{step.sequence} of #{@plan.rollout_steps.size}: #{Snapshots::Describer.weights(step.weights)}", except: @plan
+        reason: "Rollout step #{step.sequence} of #{@plan.rollout_steps.size}: #{share}", except: @plan
       ) { |snapshot| snapshot.merge("default_weights" => step.weights) }
 
       step.update!(state: "applied", applied_version: version, applied_at: Time.current)
       finished = @plan.rollout_steps.none?(&:pending?)
       @plan.update!(expected_version: version, state: finished ? "completed" : "active", completed_at: finished ? Time.current : nil)
-      self.class.audit(@plan, "rollout_plan.completed", actor: actor, reason: @plan.reason) if finished
+      self.class.audit(@plan, "rollout_plan.completed", actor: actor, reason: "Every step has run") if finished
     end
 
     def locked(permission)

@@ -1,5 +1,5 @@
 <h1 class="mb-4"><%= page_title "Settings" %></h1>
-<div class="grid max-w-4xl gap-5">
+<div class="grid grid-cols-1 max-w-4xl gap-5">
   <% editable = policy(@organization).update? %>
   <%= form_with model: @organization, url: settings_path, scope: :organization, method: :patch, class: "panel" do |form| %>
     <div class="panel-head"><h2>Workspace</h2></div>

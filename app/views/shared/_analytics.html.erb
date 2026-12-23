@@ -1,0 +1,28 @@
+<%# locals: (summary:, flag: nil) %>
+<% totals = summary.totals %>
+<% if totals.count.zero? %>
+  <section class="panel"><div class="empty"><strong>No evaluations in <%= current_environment.name %></strong><p>Nothing was counted in the <%= summary.range.label.downcase %>. Counts appear as soon as an app asks for a flag with an API key.</p></div></section>
+<% else %>
+  <dl class="panel mb-5 grid grid-cols-1 divide-line max-sm:divide-y sm:grid-cols-3 sm:divide-x">
+    <% [ [ "Evaluations", number_with_delimiter(totals.count) ], [ "Returned an error or fallback", "#{number_with_delimiter(totals.errors)} (#{share_text(totals.errors, totals.count)})" ],
+         [ "Average server time", "#{number_with_precision(totals.average_latency_ms, precision: 1)} ms" ] ].each do |label, value| %>
+      <div class="p-4"><dt class="text-ink-2"><%= label %></dt><dd class="mt-0.5 text-xl font-semibold tabular-nums"><%= value %></dd></div>
+    <% end %>
+  </dl>
+  <section class="panel mb-5">
+    <div class="panel-head"><h2>Evaluations per <%= summary.range.unit %>, <%= summary.range.label.downcase %></h2><%= render "shared/simulated" %></div>
+    <div class="panel-body"><%= column_chart summary.timeline, range: summary.range, label: "Evaluations per #{summary.range.unit}, #{summary.range.label.downcase}" %></div>
+  </section>
+  <div class="grid items-start gap-5 lg:grid-cols-2">
+    <% if flag %>
+      <%= render "shared/breakdown", title: "Which variation was served?", total: totals.count,
+            rows: summary.by_variant.map { |key, count| [ tag.code(key.presence || "caller's fallback"), count, key.present? ? variation_slot(flag, key) : "slot-rest" ] } %>
+    <% else %>
+      <%= render "shared/breakdown", title: "Which flags are asked for most?", total: totals.count,
+            rows: summary.by_flag.map { |item, count| [ link_to(tag.code(item.key), analytics_flag_path(key: item.key, range: summary.range.key), class: "row-link"), count, "slot-1" ] } %>
+    <% end %>
+    <%= render "shared/breakdown", title: "Why was it served?", total: totals.count,
+          rows: summary.by_reason.map { |reason, count| [ safe_join([ tag.code(reason, class: "font-semibold"), " ", tag.span(reason_text(reason), class: "text-ink-2") ]), count, reason == "ERROR" ? "slot-rest" : "slot-1" ] } %>
+  </div>
+  <p class="hint mt-4">Counts are hourly totals by flag, variation and reason. Contexts and targeting keys are never stored. Totals here can be up to a minute old.</p>
+<% end %>

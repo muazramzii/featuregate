@@ -1,0 +1,10 @@
+<h1 class="mb-4"><%= page_title "New segment" %></h1>
+<%= form_with model: @segment, url: segments_path, scope: :segment, class: "panel panel-body grid max-w-3xl gap-4" do |form| %>
+  <%= problem_list @problems, title: "The segment was not created" %>
+  <div>
+    <%= form.label :key, class: "label" %>
+    <%= form.text_field :key, class: "input font-mono", required: true, maxlength: 64, autofocus: true, placeholder: "internal-staff", "aria-describedby": "segment_key_hint" %>
+    <p class="hint mt-1" id="segment_key_hint">It can't be changed later.</p>
+  </div>
+  <%= render "segments/form", form: form, submit: "Create segment", cancel: segments_path %>
+<% end %>

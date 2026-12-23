@@ -1,0 +1,5 @@
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <h1><%= page_title "Analytics for #{current_environment.name}" %></h1>
+  <%= render "shared/range_picker", range: @range %>
+</div>
+<%= render "shared/analytics", summary: @summary %>

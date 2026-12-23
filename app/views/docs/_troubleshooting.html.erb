@@ -1,0 +1,14 @@
+<h2>I always get my default value</h2>
+<p>Look at the reason in the response. <code>FLAG_NOT_FOUND</code> means the key belongs to another project or the flag key is misspelled. <code>ERROR</code> comes from the SDK when it couldn't get an answer: check the address and the timeout.</p>
+<h2>I get the off variation</h2>
+<p>The reason is <code>OFF</code>. Check that the flag is on in the environment that the key belongs to. A staging key never sees production.</p>
+<h2>Someone in the rollout doesn't have the feature</h2>
+<p>Check that your app sends the same <code>targeting_key</code> every time. Then test it on the flag's Targeting tab, which shows the bucket and the range it was compared with.</p>
+<h2>My rule doesn't match</h2>
+<p>Compare the types. A rule for the number <code>5</code> doesn't match the text <code>"5"</code>, and upper and lower case are different.</p>
+<h2>I get 401</h2>
+<p>The key is expired, revoked or incomplete. A key has the form <code>fgk_…_…</code> and is shown only once, so rotate it if you no longer have it.</p>
+<h2>I get 429</h2>
+<p>The key passed <%= number_with_delimiter(Rails.configuration.x.api_rate_limit) %> requests in a minute. Evaluate several flags with one batch request, or reuse a result for the length of a page view.</p>
+<h2>A scheduled step didn't run</h2>
+<p>Open the rollout. If the flag changed after the plan was approved, the plan is closed and marked out of date. Otherwise check that the background worker is running.</p>

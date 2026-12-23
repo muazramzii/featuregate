@@ -1,0 +1,7 @@
+<%# locals: (title:, url:) %>
+<%= render "shared/dialog", title: title, button: "Reject", button_class: "btn btn-danger" do %>
+  <%= form_with url: url do |form| %>
+    <%= render "shared/reason", form: form, field: :note, label: "What needs to change?", hint: "The person who asked for this sees your note." %>
+    <%= render "shared/dialog_actions", form: form, submit: title, submit_class: "btn btn-stop" %>
+  <% end %>
+<% end %>

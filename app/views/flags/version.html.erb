@@ -1,0 +1,36 @@
+<% page_title "#{@flag.key} version #{@version.version_number}" %>
+<%= render "flags/header", tab: "History" %>
+<% current = @version.id == @config.current_version_id %>
+<div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+  <div>
+    <h2 class="text-lg!">Version <%= @version.version_number %> in <%= current_environment.name %><% if current %> <%= badge "Current", tone: "accent" %><% end %></h2>
+    <p class="text-ink-2"><%= kind_label(@version.change_kind) %> by <%= @version.author_name %>, <%= time_tag_utc(@version.created_at) %></p>
+    <% if @version.reason.present? %><p class="mt-1"><%= @version.reason %></p><% end %>
+  </div>
+  <% if !current && policy(@config).change? && !@flag.archived? %>
+    <%= render "shared/dialog", title: "Go back to version #{@version.version_number}", button: "Go back to this version", button_icon: :undo do %>
+      <p class="mb-2">This copies version <%= @version.version_number %> into a new version. <%= current_environment.production? ? "Someone else has to approve it first." : "It takes effect with the next request." %></p>
+      <% diff = Snapshots::Diff.new(@config.snapshot, @version.snapshot) %>
+      <div class="mb-3"><%= render "shared/diff", entries: diff.entries %></div>
+      <%= form_with url: rollback_flag_path(key: @flag.key) do |form| %>
+        <%= form.hidden_field :number, value: @version.version_number, id: nil %>
+        <%= form.hidden_field :base_version_id, value: @config.current_version_id, id: nil %>
+        <%= render "shared/reason", form: form, required: false, label: "Reason (optional)" %>
+        <%= render "shared/dialog_actions", form: form, submit: current_environment.production? ? "Submit rollback for review" : "Roll back now" %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>
+<div class="grid items-start gap-5 lg:grid-cols-2">
+  <section class="panel">
+    <div class="panel-head"><h2>What this version serves</h2><%= on_off(@version.snapshot["enabled"]) %></div>
+    <div class="panel-body"><%= render "flags/serving", snapshot: @version.snapshot %><p class="mt-4 text-ink-2">While off: <code><%= @version.snapshot["off_variation"] %></code></p></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2><%= @previous ? "Changed from version #{@previous.version_number}" : "First version" %></h2></div>
+    <div class="panel-body">
+      <% if @previous %><%= render "shared/diff", entries: Snapshots::Diff.new(@previous.snapshot, @version.snapshot).entries %><% else %><p class="text-ink-2">Written when the flag was created, switched off.</p><% end %>
+      <p class="hint mt-4 break-all">SHA-256 checksum <code><%= @version.checksum %></code></p>
+    </div>
+  </section>
+</div>

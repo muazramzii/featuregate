@@ -1,0 +1,22 @@
+<% page_title "History of #{@flag.key} in #{current_environment.name}" %>
+<%= render "flags/header", tab: "History" %>
+<section class="panel">
+  <div class="panel-head"><h2>Versions in <%= current_environment.name %></h2><span class="hint">Versions are never edited or deleted.</span></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">Version</th><th scope="col">Change</th><th scope="col">Default serves</th><th scope="col" class="max-md:hidden">Reason</th><th scope="col">When</th></tr></thead>
+      <tbody>
+        <% @page.records.each do |version| %>
+          <tr>
+            <td class="whitespace-nowrap"><%= link_to "Version #{version.version_number}", version_flag_path(key: @flag.key, number: version.version_number), class: "row-link" %><% if version.id == @config.current_version_id %> <%= badge "Current", tone: "accent" %><% end %></td>
+            <td><%= kind_label(version.change_kind) %><span class="block text-ink-3"><%= version.author_name %></span></td>
+            <td><%= on_off(version.snapshot["enabled"]) %><span class="block text-ink-2"><%= Snapshots::Describer.default(version.snapshot) %></span></td>
+            <td class="max-w-sm text-ink-2 max-md:hidden"><%= version.reason %></td>
+            <td class="whitespace-nowrap text-ink-2"><%= time_ago(version.created_at) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <%= render "shared/pager", page: @page %>
+</section>

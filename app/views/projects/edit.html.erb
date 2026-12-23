@@ -1,5 +1,5 @@
 <h1 class="mb-4"><%= page_title "Edit #{@project.name_was}" %></h1>
-<div class="grid max-w-3xl gap-5">
+<div class="grid grid-cols-1 max-w-3xl gap-5">
   <%= form_with model: @project, url: project_path(key: @project.key), scope: :project, class: "panel panel-body grid gap-4" do |form| %>
     <%= problem_list @project.errors.full_messages %>
     <div>

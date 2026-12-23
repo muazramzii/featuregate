@@ -1,0 +1,10 @@
+<%# locals: (events:) %>
+<section class="panel">
+  <div class="panel-head"><h2>What happened</h2></div>
+  <ol class="rows">
+    <% events.each do |event| %>
+      <li class="px-4 py-2.5"><p class="font-semibold"><%= action_label(event.action).sub(/\A(Change request|Rollout plan) /, "").upcase_first %></p><p class="text-ink-2"><%= event.actor_name %>, <%= time_ago(event.created_at) %></p>
+        <% if event.reason.present? %><p class="text-ink-2"><%= event.reason %></p><% end %></li>
+    <% end %>
+  </ol>
+</section>

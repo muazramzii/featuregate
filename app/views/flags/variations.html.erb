@@ -1,0 +1,42 @@
+<% page_title "Variations of #{@flag.key}" %>
+<%= render "flags/header", tab: "Variations" %>
+<% editable = policy(@flag).update? && !@flag.boolean? && !@flag.archived? %>
+<section class="panel">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">Variation</th><th scope="col">Value</th><th scope="col">Served in</th><% if editable %><th scope="col"><span class="sr-only">Actions</span></th><% end %></tr></thead>
+      <tbody>
+        <% @flag.flag_variations.each do |variation| %>
+          <tr>
+            <td><span class="flex items-center gap-1.5"><span class="swatch <%= variation_slot(@flag, variation.key) %>"></span><code class="font-semibold"><%= variation.key %></code></span><span class="text-ink-2"><%= variation.name %></span><% if variation.archived_at %> <%= badge "Removed" %><% end %></td>
+            <td class="max-w-md"><code class="break-all"><%= JSON.generate(variation.value) %></code></td>
+            <td class="text-ink-2"><%= @served[variation.key].to_sentence.presence || "Nowhere" %></td>
+            <% if editable %>
+              <td class="text-right">
+                <% if variation.archived_at.nil? %>
+                  <%= render "shared/dialog", title: "Remove #{variation.key}", button: "Remove", button_class: "btn", button_label: "Remove variation #{variation.key}", disabled: @served[variation.key].any? do %>
+                    <p>It can no longer be chosen in targeting. Old versions that mention it keep working, and its key can't be reused.</p>
+                    <%= form_with url: variation_flag_path(key: @flag.key, variation_key: variation.key), method: :delete do |form| %><%= render "shared/dialog_actions", form: form, submit: "Remove variation", submit_class: "btn btn-stop" %><% end %>
+                  <% end %>
+                <% end %>
+              </td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% if editable %>
+  <section class="panel mt-5">
+    <div class="panel-head"><div><h2>Add a variation</h2><p class="hint">Its key and value can't be edited later. Nobody gets it until you choose it in Targeting.</p></div></div>
+    <%= form_with url: variations_flag_path(key: @flag.key), scope: :variation, class: "panel-body grid gap-3 sm:grid-cols-[1fr_1fr_1.5fr_auto] sm:items-end" do |form| %>
+      <div><%= form.label :key, class: "label" %><%= form.text_field :key, class: "input font-mono", required: true, maxlength: 64 %></div>
+      <div><%= form.label :name, class: "label" %><%= form.text_field :name, class: "input", maxlength: 120 %></div>
+      <div><%= form.label :value, "Value (#{@flag.value_type == 'json' ? 'JSON' : @flag.value_type})", class: "label" %><%= form.text_field :value, class: "input font-mono", required: @flag.value_type != "string" %></div>
+      <%= form.button "Add", name: nil, class: "btn" %>
+    <% end %>
+  </section>
+<% elsif @flag.boolean? %>
+  <p class="mt-3 text-ink-2">A boolean flag always has these two variations.</p>
+<% end %>

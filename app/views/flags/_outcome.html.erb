@@ -1,0 +1,7 @@
+<%# locals: (serve:) %>
+<% if serve["weights"] %>
+  <div class="mt-1.5"><%= split_bar @flag, serve["weights"], label: "Rollout: #{describe_weights(@flag, serve['weights'])}" %></div>
+  <%= render "shared/split_legend", flag: @flag, weights: serve["weights"] %>
+<% else %>
+  <p class="mt-0.5 flex items-center gap-1.5">Gets <span class="swatch <%= variation_slot(@flag, serve["variation"]) %>"></span><code class="font-semibold"><%= serve["variation"] %></code></p>
+<% end %>

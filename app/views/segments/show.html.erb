@@ -1,0 +1,47 @@
+<% latest = @segment.latest_version %>
+<div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+  <div>
+    <h1><%= page_title @segment.name %></h1>
+    <p class="text-ink-2"><code><%= @segment.key %></code><% if @segment.archived? %> <%= badge "Archived" %><% end %></p>
+    <% if @segment.description.present? %><p class="mt-1 max-w-2xl text-ink-2"><%= @segment.description %></p><% end %>
+  </div>
+  <% if policy(@segment).update? && !@segment.archived? %>
+    <div class="flex gap-2">
+      <%= link_to "Edit segment", edit_segment_path(key: @segment.key), class: "btn btn-primary" %>
+      <%= render "shared/dialog", title: "Archive #{@segment.name}", button: "Archive", button_class: "btn btn-danger", disabled: @configs.any? do %>
+        <p>It can no longer be added to rules. Old versions of flags that used it keep working.</p>
+        <%= form_with url: archive_segment_path(key: @segment.key) do |form| %><%= render "shared/dialog_actions", form: form, submit: "Archive segment", submit_class: "btn btn-stop" %><% end %>
+      <% end %>
+    </div>
+  <% end %>
+</div>
+<div class="grid items-start gap-5 lg:grid-cols-2">
+  <section class="panel">
+    <div class="panel-head"><h2>Used by</h2></div>
+    <% if @configs.any? %>
+      <ul class="rows">
+        <% @configs.each do |config| %>
+          <% pins = Snapshots.segment_pins(config.snapshot).select { |pin| pin["segment_key"] == @segment.key }.pluck("segment_version").uniq.sort %>
+          <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
+            <%= link_to targeting_flag_path(env_key: config.environment.key, key: config.feature_flag.key), class: "row-link" do %><code><%= config.feature_flag.key %></code><% end %>
+            <%= environment_badge(config.environment) %>
+            <span class="ml-auto"><%= pins == [ latest.version_number ] ? tag.span("Version #{latest.version_number}", class: "text-ink-2") : badge("On version #{pins.to_sentence}, latest is #{latest.version_number}", tone: "warn", icon_name: :clock) %></span>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <div class="empty"><strong>No flag uses this segment</strong><p>Choose “is in segment” in a flag's targeting rule.</p></div>
+    <% end %>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Versions</h2></div>
+    <ul class="rows">
+      <% @versions.each do |version| %>
+        <li class="px-4 py-2.5">
+          <p class="flex flex-wrap items-baseline gap-x-3"><span class="font-semibold">Version <%= version.version_number %></span><span class="text-ink-3"><%= version.created_by&.name || "System" %>, <%= time_ago(version.created_at) %></span></p>
+          <ul class="mt-1 list-disc pl-4 text-ink-2"><% version.conditions.each do |condition| %><li><%= Snapshots::Describer.condition(condition) %></li><% end %></ul>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+</div>

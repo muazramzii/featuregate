@@ -1,0 +1,39 @@
+<p>Both SDKs run on servers. They never raise during an evaluation: if the API can't answer in time, you get the default you passed in.</p>
+<h2>Ruby</h2>
+<%= render "shared/code", label: "Gemfile", code: 'gem "featuregate-sdk", path: "sdk/ruby"' %>
+<%= render "shared/code", label: "Ruby", code: <<~RUBY %>
+  client = FeatureGate::Client.new(
+    api_key: ENV.fetch("FEATUREGATE_API_KEY"),
+    base_url: "#{request.base_url}"
+  )
+  context = { targeting_key: user.id.to_s, plan: user.plan }
+
+  if client.boolean("new-checkout", default: false, context: context)
+    render_new_checkout
+  end
+
+  client.string("checkout-button", default: "control", context: context)
+RUBY
+<h2>TypeScript</h2>
+<%= render "shared/code", label: "Terminal", code: "npm install ./sdk/typescript" %>
+<%= render "shared/code", label: "TypeScript", code: <<~TS %>
+  import { FeatureGateClient } from "@featuregate/server-sdk";
+
+  const client = new FeatureGateClient({
+    apiKey: process.env.FEATUREGATE_API_KEY!,
+    baseUrl: "#{request.base_url}",
+  });
+  const context = { targeting_key: user.id, plan: user.plan };
+
+  if (await client.boolean("new-checkout", context, false)) {
+    renderNewCheckout();
+  }
+TS
+<h2>When the API can't be reached</h2>
+<ul>
+  <li>A request times out after 1 second by default and is retried once for connection problems, 429 and 5xx answers.</li>
+  <li>After that you get your own default, with the reason <code>ERROR</code>.</li>
+  <li>If you turn on the last-known cache, you get the last value for the same context instead, for as long as you allow. During an outage that also delays a kill switch by up to that long.</li>
+</ul>
+<h2>Keep keys on the server</h2>
+<p>A key can evaluate every flag in its environment. Don't put it in a web page or a mobile app. Evaluate on your server and send the result.</p>

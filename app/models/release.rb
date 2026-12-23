@@ -17,12 +17,13 @@ class Release
 
     # Rows of (record_type, record_id, created_at) across both tables.
     def union(project, requests:, plans:)
-      parts = [ [ ChangeRequest, requests ], [ RolloutPlan, plans ] ].map do |model, conditions|
-        table = model.quoted_table_name
+      both = [ [ ChangeRequest, requests ], [ RolloutPlan, plans ] ].map do |model, conditions|
+        table = model.arel_table
         model.joins(:flag_config).where(flag_configs: { project_id: project.id }).where(conditions)
-          .select("'#{model.name}' AS record_type, #{table}.id AS record_id, #{table}.created_at AS created_at").to_sql
+          .select(Arel::Nodes.build_quoted(model.name).as("record_type"), table[:id].as("record_id"), table[:created_at]).arel
       end
-      FlagConfig.unscoped.select("releases.*").from("(#{parts.join(' UNION ALL ')}) releases")
+      FlagConfig.unscoped.select("releases.*")
+        .from(Arel::Nodes::TableAlias.new(Arel::Nodes::Grouping.new(both.first.union(:all, both.last)), "releases"))
         .order(Arel.sql("releases.created_at DESC, releases.record_type, releases.record_id DESC"))
     end
 

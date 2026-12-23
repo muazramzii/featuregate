@@ -115,7 +115,7 @@
 }
 
 @layer base {
-  html { font-size: 16px; }
+  html { font-size: 16px; scrollbar-gutter: stable; }
 
   body {
     background: var(--canvas);
@@ -239,7 +239,7 @@
   .table tbody tr:last-child td { border-bottom: 0; }
   .table .num { text-align: right; font-variant-numeric: tabular-nums; }
 
-  .tabs { display: flex; gap: 0.25rem; overflow-x: auto; border-bottom: 1px solid var(--line); }
+  .tabs { display: flex; gap: 0.25rem; overflow: auto hidden; border-bottom: 1px solid var(--line); }
   .tab { padding: 0.5rem 0.75rem; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--ink-2); font-weight: 500; white-space: nowrap; }
   .tab:hover { color: var(--ink); }
   .tab:focus-visible { outline-offset: -2px; }

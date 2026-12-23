@@ -1,0 +1,100 @@
+<% page_title "Targeting for #{@flag.key}" %>
+<%= render "flags/header", tab: "Targeting" %>
+<%= render "flags/open_work" %>
+<% editable = policy(@config).change? && !@flag.archived? && !current_project.archived? %>
+<% production = current_environment.production? %>
+<div class="grid items-start gap-5 lg:grid-cols-3">
+  <% if editable %>
+    <%= form_with url: targeting_flag_path(key: @flag.key), method: :patch, id: "targeting_form", class: "grid grid-cols-1 min-w-0 gap-5 lg:col-span-2",
+          data: { controller: "unsaved", unsaved_dirty_value: @problems.present?, action: "input->unsaved#mark change->unsaved#mark turbo:submit-start->unsaved#submitted" } do |form| %>
+      <%= problem_list @problems %>
+      <%= hidden_field_tag :base_version_id, @base_version_id, id: nil %>
+
+      <section class="panel">
+        <div class="panel-head"><h2>State</h2></div>
+        <div class="panel-body grid gap-4 sm:grid-cols-2">
+          <div>
+            <%= label_tag "targeting_enabled", "This flag is", class: "label" %>
+            <%= select_tag "targeting[enabled]", options_for_select([ [ "On: rules and default apply", "true" ], [ "Off: everyone gets the off variation", "false" ] ], @snapshot["enabled"].to_s), id: "targeting_enabled", class: "input" %>
+          </div>
+          <div>
+            <%= label_tag "targeting_off", "Serve while it is off", class: "label" %>
+            <%= select_tag "targeting[off_variation]", options_for_select(@snapshot["variations"].pluck("key"), @snapshot["off_variation"]), id: "targeting_off", class: "input font-mono" %>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" data-controller="rows" data-rows-max-value="<%= Snapshots::Validator::MAX_RULES %>">
+        <div class="panel-head">
+          <div><h2>Rules</h2><p class="hint">Checked from top to bottom. The first rule whose conditions all match decides.</p></div>
+          <button type="button" class="btn" data-action="rows#add" data-rows-target="add"><%= icon :plus %>Add rule</button>
+        </div>
+        <p class="empty" data-rows-target="empty" <%= "hidden" if @snapshot["rules"].any? %>><strong>No rules</strong>Everyone gets the default below. Add a rule to treat some people differently.</p>
+        <ol class="rows" data-rows-target="list"><% @snapshot["rules"].each_with_index do |rule, index| %><%= render "flags/rule", id: "r#{index}", rule: rule, number: index + 1 %><% end %></ol>
+        <template data-rows-target="template"><%= render "flags/rule", id: "NEW_ROW", rule: blank_rule(@snapshot), number: "" %></template>
+        <p class="sr-only" aria-live="polite" data-rows-target="status"></p>
+      </section>
+
+      <section class="panel" data-controller="weights">
+        <div class="panel-head"><div><h2>Default</h2><p class="hint">For everyone no rule matched.</p></div></div>
+        <div class="panel-body grid gap-4">
+          <div>
+            <%= label_tag "targeting_default", "Default variation", class: "label" %>
+            <%= select_tag "targeting[default_variation]", options_for_select(@snapshot["variations"].pluck("key"), @snapshot["default_variation"]), id: "targeting_default", class: "input max-w-xs font-mono", "aria-describedby": "default_hint" %>
+            <p class="hint mt-1" id="default_hint">Also served during a rollout when a caller sends no targeting key.</p>
+          </div>
+          <fieldset class="flex flex-wrap gap-x-6 gap-y-2">
+            <legend class="label">Who gets it</legend>
+            <% { "single" => "Everyone gets the default variation", "rollout" => "Split by percentage" }.each do |mode, label| %>
+              <label class="flex gap-2"><%= radio_button_tag "targeting[default_mode]", mode, (mode == "rollout") == @snapshot["default_weights"].present?, id: "default_mode_#{mode}", class: "check", data: { weights_target: "mode", action: "weights#update" } %><span><%= label %></span></label>
+            <% end %>
+          </fieldset>
+          <%= render "flags/weights", prefix: "targeting[default_weights]", id: "default", weights: @snapshot["default_weights"] || { @snapshot["default_variation"] => 10_000 } %>
+        </div>
+      </section>
+
+      <section class="panel panel-body grid gap-4">
+        <details>
+          <summary class="link inline-block">Reshuffle who is in the rollout</summary>
+          <div class="notice notice-warn mt-2"><%= icon :alert %><label class="flex gap-2"><%= check_box_tag "targeting[reshuffle]", "1", false, id: "targeting_reshuffle", class: "check" %><span>Pick new people for every percentage on this flag. People who have a feature now may lose it, and others may gain it.</span></label></div>
+        </details>
+        <%= render "shared/reason", form: form, id: "targeting_reason", value: @reason, required: production, label: production ? "Why this change?" : "Why this change? (optional)", hint: production ? "The reviewer sees this next to the exact differences." : nil %>
+        <div class="flex flex-wrap items-center gap-2">
+          <% if production %>
+            <%= form.button "Submit for review", name: "intent", value: "submit", class: "btn btn-primary" %>
+            <%= form.button "Save as draft", name: "intent", value: "draft", class: "btn" %>
+          <% else %>
+            <%= form.button "Save and serve now", name: nil, class: "btn btn-primary" %>
+          <% end %>
+          <%= link_to "Discard changes", targeting_flag_path(key: @flag.key), class: "btn btn-quiet" %>
+        </div>
+      </section>
+    <% end %>
+  <% else %>
+    <section class="panel lg:col-span-2">
+      <div class="panel-head"><h2>Current configuration</h2><span class="text-ink-2">Your role can't change <%= current_environment.name %></span></div>
+      <div class="panel-body"><%= render "flags/serving", snapshot: @snapshot %></div>
+    </section>
+  <% end %>
+
+  <div class="grid grid-cols-1 gap-5 lg:sticky lg:top-5">
+    <% if policy(@config).preview? %>
+      <%= render "flags/tester", url: preview_flag_path(key: @flag.key), form_id: ("targeting_form" if editable),
+            note: editable ? "Tests what is on this page, saved or not. Nothing is counted or stored." : "Tests the saved configuration. Nothing is counted or stored." %>
+    <% end %>
+    <% if policy(@config).plan_rollout? && !@flag.archived? %>
+      <section class="panel panel-body">
+        <h2>Raise it in steps</h2>
+        <% if @open_plan %>
+          <p class="mb-3 mt-1 text-ink-2">A rollout is already open for this flag.</p>
+          <%= link_to "See the rollout", rollout_plan_path(@open_plan), class: "btn" %>
+        <% elsif @config.enabled %>
+          <p class="mb-3 mt-1 text-ink-2">Plan percentages ahead of time and run them by hand or on a schedule.<%= " One approval covers every step." if production %></p>
+          <%= link_to "Plan a rollout", new_rollout_plan_path(flag: @flag.key), class: "btn" %>
+        <% else %>
+          <p class="mt-1 text-ink-2">Turn the flag on first. A rollout only changes the default split.</p>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
+</div>

@@ -1,0 +1,4 @@
+<% page_title "Analytics for #{@flag.key}" %>
+<%= render "flags/header", tab: "Analytics" %>
+<div class="mb-4"><%= render "shared/range_picker", range: @range %></div>
+<%= render "shared/analytics", summary: @summary, flag: @flag %>
