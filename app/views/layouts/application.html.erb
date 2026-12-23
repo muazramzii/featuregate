@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <%= render "layouts/head" %>
+  </head>
+  <body data-controller="theme" data-theme-choice-value="<%= theme %>" data-theme-url-value="<%= theme_profile_path %>">
+    <a href="#main" class="skip-link">Skip to content</a>
+    <div class="shell">
+      <aside class="sidebar"><%= render "layouts/navigation" %></aside>
+      <div class="min-w-0">
+        <%= render "layouts/header" %>
+        <% if current_environment&.production? %>
+          <div class="prod-strip"><%= icon :lock %><span>Production. Configuration changes here need approval from a second person.</span></div>
+        <% end %>
+        <% if current_project&.archived? %>
+          <div class="notice notice-warn m-4"><%= icon :alert %><p>This project is archived. Its flags cannot be changed, and API callers get their own fallback values.</p></div>
+        <% end %>
+        <main id="main" tabindex="-1" class="mx-auto max-w-6xl px-4 py-5 sm:px-6 outline-none">
+          <%= render "layouts/flash" %>
+          <%= yield %>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

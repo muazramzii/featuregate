@@ -1,0 +1,7 @@
+<%# locals: (id:, row:) %>
+<li class="grid gap-3 py-3 sm:grid-cols-[1fr_1fr_1.5fr_auto] sm:items-start">
+  <div><label class="label" for="v_<%= id %>_key">Key</label><input id="v_<%= id %>_key" name="variations[<%= id %>][key]" value="<%= row[:key] %>" class="input font-mono" maxlength="64" required placeholder="variant-a"></div>
+  <div><label class="label" for="v_<%= id %>_name">Name</label><input id="v_<%= id %>_name" name="variations[<%= id %>][name]" value="<%= row[:name] %>" class="input" maxlength="120"></div>
+  <div><label class="label" for="v_<%= id %>_value">Value</label><textarea id="v_<%= id %>_value" name="variations[<%= id %>][value]" class="input min-h-9! font-mono" rows="1"><%= row[:value] %></textarea></div>
+  <button type="button" class="btn btn-quiet btn-icon sm:mt-6" data-action="rows#remove" data-row-remove aria-label="Remove this variation"><%= icon :close %></button>
+</li>

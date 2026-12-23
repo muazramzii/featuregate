@@ -1,3 +1,1 @@
-<svg width="512" height="512" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="256" cy="256" r="256" fill="red"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22"><rect width="22" height="22" rx="4" fill="#4540c4"/><path d="M6 17V8M6 10.5 16.5 5M16.5 17v-6" stroke="#fff" stroke-width="2.25" fill="none"/></svg>

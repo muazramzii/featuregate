@@ -1,0 +1,18 @@
+<details class="menu" data-controller="menu" data-action="keydown.esc->menu#escape focusout->menu#leave">
+  <summary class="btn btn-icon font-semibold" aria-label="Account: <%= current_user.name %>"><%= current_user.initials %></summary>
+  <div class="menu-panel right-0">
+    <div class="px-2.5 py-1.5">
+      <p class="font-semibold"><%= current_user.name %></p>
+      <% if local_assigns.fetch(:role, true) && current_membership %><p class="text-ink-3"><%= Permissions.label(current_membership.role) %></p><% end %>
+    </div>
+    <div class="my-1 border-t border-line"></div>
+    <div role="group" aria-label="Theme">
+      <% { "system" => "Match my system", "light" => "Light", "dark" => "Dark" }.each do |choice, label| %>
+        <button type="button" class="menu-item" data-theme-target="choice" data-action="theme#choose" data-theme-choice-param="<%= choice %>" aria-pressed="<%= theme == choice %>"><%= label %> theme</button>
+      <% end %>
+    </div>
+    <div class="my-1 border-t border-line"></div>
+    <%= link_to "Your profile", profile_path, class: "menu-item" %>
+    <%= button_to "Sign out", destroy_user_session_path, method: :delete, class: "menu-item" %>
+  </div>
+</details>

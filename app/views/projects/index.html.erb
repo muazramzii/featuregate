@@ -1,0 +1,25 @@
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <h1><%= page_title "Projects" %></h1>
+  <% if policy(current_organization.projects.new).create? %><%= link_to new_project_path, class: "btn btn-primary" do %><%= icon :plus %>New project<% end %><% end %>
+</div>
+<section class="panel">
+  <% if @projects.any? %>
+    <ul class="rows">
+      <% @projects.each do |project| %>
+        <li class="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3.5">
+          <div class="min-w-48 grow">
+            <%= link_to project.name, overview_path(project_key: project.key, env_key: project.environments.first.key), class: "row-link" %>
+            <code class="ml-1 text-ink-3"><%= project.key %></code>
+            <% if project.archived? %><%= badge "Archived" %><% end %>
+            <% if project.description.present? %><p class="text-ink-2"><%= project.description %></p><% end %>
+          </div>
+          <span class="text-ink-2"><%= pluralize(@flag_counts.fetch(project.id, 0), "live flag") %></span>
+          <span class="flex flex-wrap gap-1"><% project.environments.sort_by { |item| Environment::KINDS.index(item.kind) }.each do |environment| %><%= link_to overview_path(project_key: project.key, env_key: environment.key) do %><%= environment_badge(environment) %><% end %><% end %></span>
+          <% if policy(project).update? %><%= link_to "Edit", edit_project_path(key: project.key), class: "btn", "aria-label": "Edit #{project.name}" %><% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <div class="empty"><strong>No projects yet</strong><p>A project groups the flags of one application and gives it separate environments and API keys.</p></div>
+  <% end %>
+</section>

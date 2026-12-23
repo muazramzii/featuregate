@@ -1,0 +1,11 @@
+<%# locals: (label:, current:, production: false) %>
+<details class="menu" data-controller="menu" data-action="keydown.esc->menu#escape focusout->menu#leave">
+  <summary class="btn btn-quiet max-w-44 <%= "bg-prod-soft! text-prod!" if production %>" aria-label="<%= label %>: <%= current %>">
+    <% if production %><%= icon :lock %><% end %>
+    <span class="truncate"><%= current %></span><%= icon :chevron, size: 12 %>
+  </summary>
+  <div class="menu-panel left-0">
+    <p class="px-2.5 pb-1 pt-1.5 text-xs text-ink-3"><%= label %></p>
+    <%= yield %>
+  </div>
+</details>

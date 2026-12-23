@@ -4,16 +4,31 @@ class Release
 
   delegate :state, :reason, :created_at, :feature_flag, :environment, to: :record
 
-  def self.awaiting(project)
-    collect(project, requests: { state: "pending" }, plans: { state: "pending_approval" })
-  end
+  class << self
+    def awaiting(project, limit:)
+      ReleasePage.new(project, awaiting_filters, number: 1).records.first(limit)
+    end
 
-  def self.collect(project, requests: {}, plans: {}, limit: 100)
-    scope = { flag_configs: { project_id: project.id } }
-    preload = { flag_config: %i[feature_flag environment] }
-    changes = ChangeRequest.joins(:flag_config).where(scope).where(requests).includes(:requester, **preload).order(id: :desc).limit(limit)
-    rollouts = RolloutPlan.joins(:flag_config).where(scope).where(plans).includes(:created_by, :rollout_steps, **preload).order(id: :desc).limit(limit)
-    (changes.to_a + rollouts.to_a).map { |record| new(record) }.sort_by(&:created_at).reverse.first(limit)
+    def awaiting_count(project)
+      scope = { flag_configs: { project_id: project.id } }
+      ChangeRequest.joins(:flag_config).where(scope).where(awaiting_filters[:requests]).count +
+        RolloutPlan.joins(:flag_config).where(scope).where(awaiting_filters[:plans]).count
+    end
+
+    # Rows of (record_type, record_id, created_at) across both tables.
+    def union(project, requests:, plans:)
+      parts = [ [ ChangeRequest, requests ], [ RolloutPlan, plans ] ].map do |model, conditions|
+        table = model.quoted_table_name
+        model.joins(:flag_config).where(flag_configs: { project_id: project.id }).where(conditions)
+          .select("'#{model.name}' AS record_type, #{table}.id AS record_id, #{table}.created_at AS created_at").to_sql
+      end
+      FlagConfig.unscoped.select("releases.*").from("(#{parts.join(' UNION ALL ')}) releases")
+        .order(Arel.sql("releases.created_at DESC, releases.record_type, releases.record_id DESC"))
+    end
+
+    private
+
+    def awaiting_filters = { requests: { state: "pending" }, plans: { state: "pending_approval" } }
   end
 
   def initialize(record)

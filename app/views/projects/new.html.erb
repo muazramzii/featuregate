@@ -1,0 +1,18 @@
+<h1 class="mb-4"><%= page_title "New project" %></h1>
+<%= form_with model: @project, url: projects_path, scope: :project, class: "panel panel-body grid max-w-xl gap-4" do |form| %>
+  <%= problem_list @project.errors.full_messages, title: "The project was not created" %>
+  <div>
+    <%= form.label :name, class: "label" %>
+    <%= form.text_field :name, class: "input", required: true, maxlength: 120, autofocus: true %>
+  </div>
+  <div>
+    <%= form.label :key, class: "label" %>
+    <%= form.text_field :key, class: "input font-mono", required: true, maxlength: 64, "aria-describedby": "project_key_hint", placeholder: "storefront" %>
+    <p class="hint mt-1" id="project_key_hint">Used in URLs and in rollout hashing, so it can't be changed later. Lowercase letters, numbers, dots, dashes and underscores.</p>
+  </div>
+  <div>
+    <%= form.label :description, "Description (optional)", class: "label" %>
+    <%= form.text_area :description, class: "input", maxlength: 2000 %>
+  </div>
+  <div class="flex gap-2"><%= form.submit "Create project", class: "btn btn-primary" %><%= link_to "Cancel", projects_path, class: "btn" %></div>
+<% end %>

@@ -1,0 +1,50 @@
+<header class="flex flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-2 sm:px-6">
+  <div class="lg:hidden" data-controller="dialog">
+    <button type="button" class="btn btn-quiet btn-icon" data-action="dialog#open" aria-label="Open navigation"><%= icon :menu %></button>
+    <dialog class="drawer" data-dialog-target="dialog" data-action="click->dialog#backdrop" aria-label="Navigation">
+      <div class="flex h-full flex-col overflow-y-auto">
+        <button type="button" class="btn btn-quiet btn-icon mb-2 self-end" data-action="dialog#close" aria-label="Close navigation"><%= icon :close %></button>
+        <%= render "layouts/navigation" %>
+      </div>
+    </dialog>
+  </div>
+
+  <%= render "layouts/picker", label: "Workspace", current: current_organization.name do %>
+    <% memberships.each do |membership| %>
+      <%= link_to membership.organization.name, workspace_path(org_slug: membership.organization.slug), class: "menu-item", "aria-current": membership == current_membership || nil %>
+    <% end %>
+    <div class="my-1 border-t border-line"></div>
+    <%= link_to new_onboarding_path, class: "menu-item" do %><%= icon :plus %>New workspace<% end %>
+  <% end %>
+
+  <% if nav_project %>
+    <%= render "layouts/picker", label: "Project", current: nav_project.name do %>
+      <% current_organization.projects.active.includes(:environments).order(:name).each do |project| %>
+        <% environment = project.environments.find { |item| item.key == nav_environment&.key } || project.environments.first %>
+        <%= link_to project.name, overview_path(project_key: project.key, env_key: environment.key), class: "menu-item", "aria-current": project == nav_project || nil %>
+      <% end %>
+      <div class="my-1 border-t border-line"></div>
+      <%= link_to "All projects", projects_path, class: "menu-item" %>
+    <% end %>
+
+    <%= render "layouts/picker", label: "Environment", current: nav_environment.name, production: nav_environment.production? do %>
+      <% nav_project.environments.sort_by { |item| Environment::KINDS.index(item.kind) }.each do |environment| %>
+        <%= link_to switch_environment_path(environment), class: "menu-item", "aria-current": environment == nav_environment || nil do %>
+          <span class="grow"><%= environment.name %></span>
+          <% if environment.production? %><span class="text-prod inline-flex items-center gap-1 text-xs font-semibold"><%= icon :lock, size: 12 %>Approval</span><% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <div class="ml-auto flex items-center gap-2 max-sm:w-full">
+    <% if nav_project %>
+      <%= form_with url: flags_path, method: :get, role: "search", class: "relative grow" do |form| %>
+        <%= form.label :q, "Search flags", class: "sr-only", for: "global_search" %>
+        <span class="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-3"><%= icon :search %></span>
+        <%= form.search_field :q, id: "global_search", class: "input pl-8 sm:w-56", placeholder: "Search flags", autocomplete: "off", value: nil %>
+      <% end %>
+    <% end %>
+    <%= render "layouts/user_menu" %>
+  </div>
+</header>

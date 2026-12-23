@@ -1,0 +1,10 @@
+<%# locals: (page:) %>
+<% if page.multiple? %>
+  <nav class="flex items-center justify-between border-t border-line px-4 py-2.5" aria-label="Pages">
+    <span class="text-ink-2">Page <%= page.number %></span>
+    <span class="flex gap-2">
+      <% if page.previous %><%= link_to "Previous", url_for(request.query_parameters.merge(page: page.previous)), class: "btn", rel: "prev" %><% end %>
+      <% if page.next %><%= link_to "Next", url_for(request.query_parameters.merge(page: page.next)), class: "btn", rel: "next" %><% end %>
+    </span>
+  </nav>
+<% end %>

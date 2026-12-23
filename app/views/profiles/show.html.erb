@@ -1,0 +1,27 @@
+<h1 class="mb-4"><%= page_title "Your profile" %></h1>
+<%= form_with model: current_user, url: profile_path, class: "grid gap-4" do |form| %>
+  <%= problem_list current_user.errors.full_messages %>
+  <div>
+    <%= form.label :name, "Your name", class: "label" %>
+    <%= form.text_field :name, class: "input", autocomplete: "name", required: true, maxlength: 120 %>
+  </div>
+  <div>
+    <span class="label">Email</span>
+    <p class="text-ink-2"><%= current_user.email %></p>
+  </div>
+  <div>
+    <%= form.label :theme, class: "label" %>
+    <%= form.select :theme, [ [ "Match my system", "system" ], [ "Light", "light" ], [ "Dark", "dark" ] ], {}, class: "input" %>
+  </div>
+  <%= form.submit "Save profile", class: "btn btn-primary" %>
+<% end %>
+<h2 class="mb-3 mt-8 border-t border-line pt-6">Change your password</h2>
+<%= form_with model: current_user, url: password_profile_path, class: "grid gap-4" do |form| %>
+  <div>
+    <%= form.label :current_password, class: "label" %>
+    <%= form.password_field :current_password, class: "input", autocomplete: "current-password", required: true %>
+  </div>
+  <%= render "users/password_fields", form: form, label: "New password" %>
+  <%= form.submit "Change password", class: "btn" %>
+<% end %>
+<% content_for :below do %><p class="mt-4"><%= link_to "Back to your workspace", root_path, class: "link" %></p><% end %>

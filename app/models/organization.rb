@@ -31,6 +31,9 @@ class Organization < ApplicationRecord
 
   def audit_retention_days = setting(:audit_retention_days)
 
+  # The saved value, even while the settings form holds an unsaved one.
+  def audit_retention_days_was = (settings_was || {}).fetch("audit_retention_days", DEFAULTS["audit_retention_days"])
+
   def metrics_retention_days = setting(:metrics_retention_days)
 
   def stale_after_days = setting(:stale_after_days)

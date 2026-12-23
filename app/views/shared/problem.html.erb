@@ -1,0 +1,9 @@
+<h1><%= page_title @problem[:title] %></h1>
+<p class="mt-2 text-ink-2"><%= @problem[:message] %></p>
+<p class="mt-5 flex gap-2">
+  <% if response.status == 409 %>
+    <%= link_to "Load the current version", request.referer && URI(request.referer).host == request.host ? request.referer : root_path, class: "btn btn-primary" %>
+  <% else %>
+    <%= link_to "Go to your workspace", root_path, class: "btn btn-primary" %>
+  <% end %>
+</p>

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <%= render "layouts/head" %>
+  </head>
+  <body data-controller="theme" data-theme-choice-value="<%= theme %>" data-theme-url-value="<%= theme_profile_path %>">
+    <main id="main" class="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-10 sm:pt-20">
+      <div class="mb-6 flex items-center justify-between">
+        <%= link_to root_path, class: "text-ink" do %><%= render "shared/logo" %><% end %>
+        <% if user_signed_in? %><%= button_to "Sign out", destroy_user_session_path, method: :delete, class: "btn btn-quiet" %><% end %>
+      </div>
+      <%= render "layouts/flash" %>
+      <div class="panel p-5 sm:p-6"><%= yield %></div>
+      <%= yield :below %>
+    </main>
+  </body>
+</html>

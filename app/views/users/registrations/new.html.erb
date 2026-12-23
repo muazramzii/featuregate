@@ -1,0 +1,15 @@
+<h1 class="mb-4"><%= page_title "Create an account" %></h1>
+<%= form_with model: resource, as: resource_name, url: user_registration_path, class: "grid gap-4" do |form| %>
+  <%= problem_list resource.errors.full_messages, title: "Your account was not created" %>
+  <div>
+    <%= form.label :name, "Your name", class: "label" %>
+    <%= form.text_field :name, class: "input", autocomplete: "name", autofocus: true, required: true, maxlength: 120 %>
+  </div>
+  <div>
+    <%= form.label :email, class: "label" %>
+    <%= form.email_field :email, class: "input", autocomplete: "email", required: true %>
+  </div>
+  <%= render "users/password_fields", form: form %>
+  <%= form.submit "Create account", class: "btn btn-primary" %>
+<% end %>
+<% content_for :below do %><p class="mt-4">Already have an account? <%= link_to "Sign in", new_user_session_path, class: "link" %></p><% end %>

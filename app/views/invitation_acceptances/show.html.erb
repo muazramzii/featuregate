@@ -1,0 +1,21 @@
+<% if @invitation&.usable? %>
+  <h1><%= page_title "Join #{@invitation.organization.name}" %></h1>
+  <p class="mt-1 text-ink-2"><%= @invitation.inviter.name %> invited <strong class="font-semibold text-ink"><%= @invitation.email %></strong> to join as <%= Permissions.label(@invitation.role) %>.</p>
+  <div class="mt-5">
+    <% if !user_signed_in? %>
+      <p class="mb-3 text-ink-2">Sign in or create an account with that address first. You come straight back here.</p>
+      <div class="flex flex-wrap gap-2">
+        <%= link_to "Create an account", new_user_registration_path, class: "btn btn-primary" %>
+        <%= link_to "Sign in", new_user_session_path, class: "btn" %>
+      </div>
+    <% elsif @invitation.email.casecmp?(current_user.email) %>
+      <%= button_to "Join #{@invitation.organization.name}", invitation_acceptance_path(params[:token]), class: "btn btn-primary" %>
+    <% else %>
+      <div class="notice notice-warn"><%= icon :alert %><p>You are signed in as <%= current_user.email %>. Sign out, then open this link again with the invited address.</p></div>
+    <% end %>
+  </div>
+<% else %>
+  <h1><%= page_title "This invitation can't be used" %></h1>
+  <p class="mt-1 text-ink-2">It may have expired, been withdrawn or already been accepted. Ask the person who invited you for a new link.</p>
+  <p class="mt-5"><%= link_to "Go to your workspace", root_path, class: "btn" %></p>
+<% end %>

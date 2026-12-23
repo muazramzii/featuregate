@@ -1,0 +1,42 @@
+<h1><%= page_title "Audit log" %></h1>
+<p class="mb-4 mt-1 text-ink-2">Every change in this workspace, newest first. Rule values are left out because they can identify people.</p>
+<%= form_with url: audit_events_path, method: :get, class: "panel mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_auto] lg:items-end" do |form| %>
+  <div><%= form.label :q, "Name or reason", class: "label" %><%= form.search_field :q, value: params[:q], class: "input" %></div>
+  <div><%= form.label :area, "Area", class: "label" %><%= form.select :area, options_for_select([ [ "All areas", "" ] ] + @areas.map { |area| [ area.humanize.sub("Api", "API"), area ] }, params[:area]), {}, class: "input" %></div>
+  <div><%= form.label :actor_id, "Person", class: "label" %><%= form.select :actor_id, options_for_select([ [ "Everyone", "" ] ] + @actors.map { |actor| [ actor.name, actor.id ] }, params[:actor_id]), {}, class: "input" %></div>
+  <div><%= form.label :from, "From (UTC)", class: "label" %><%= form.date_field :from, value: params[:from], class: "input" %></div>
+  <div><%= form.label :to, "To (UTC)", class: "label" %><%= form.date_field :to, value: params[:to], class: "input" %></div>
+  <%= form.button "Filter", name: nil, class: "btn" %>
+<% end %>
+<section class="panel">
+  <% if @page.any? %>
+    <ul class="rows">
+      <% @page.records.each do |event| %>
+        <li class="px-4 py-3">
+          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <p class="font-semibold"><%= action_label(event.action) %></p>
+            <% if event.resource_label.present? %><code class="text-ink-2"><%= event.resource_label %></code><% end %>
+            <% if event.environment&.production? %><%= environment_badge(event.environment) %><% end %>
+            <span class="ml-auto text-ink-3"><%= time_tag_utc(event.created_at) %></span>
+          </div>
+          <p class="text-ink-2"><%= event.actor_name %><% if event.reason.present? %>: <%= event.reason %><% end %></p>
+          <% if event.before.present? || event.after.present? %>
+            <details class="mt-1">
+              <summary class="link inline-block">Details</summary>
+              <dl class="mt-2 grid gap-2 md:grid-cols-2">
+                <% { "Before" => event.before, "After" => event.after }.each do |label, data| %>
+                  <% next if data.blank? %>
+                  <div><dt class="hint"><%= label %></dt><dd><pre class="code-block"><%= JSON.pretty_generate(data) %></pre></dd></div>
+                <% end %>
+              </dl>
+              <% if event.request_id.present? %><p class="hint mt-2">Request <code><%= event.request_id %></code></p><% end %>
+            </details>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+    <%= render "shared/pager", page: @page %>
+  <% else %>
+    <div class="empty"><strong>No matching events</strong><p>Nothing was recorded for these filters. <%= link_to "Clear the filters", audit_events_path, class: "link" %></p></div>
+  <% end %>
+</section>

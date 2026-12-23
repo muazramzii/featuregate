@@ -1,0 +1,25 @@
+<div class="mb-4 px-2.5"><%= link_to workspace_path, class: "text-ink" do %><%= render "shared/logo" %><% end %></div>
+<nav aria-label="Main" class="flex flex-1 flex-col gap-0.5">
+  <% if nav_project %>
+    <%= nav_link "Overview", overview_path, :overview, active: controller_name == "overviews" %>
+  <% end %>
+  <%= nav_link "Projects", projects_path, :projects, active: controller_name == "projects" %>
+  <% if nav_project %>
+    <%= nav_link "Feature Flags", flags_path, :flags, active: controller_name == "flags" %>
+    <%= nav_link "Segments", segments_path, :segments, active: controller_name == "segments" %>
+    <%= nav_link "Releases", releases_path, :releases, active: controller_name.in?(%w[releases change_requests rollout_plans]), count: Release.awaiting_count(nav_project) %>
+    <%= nav_link "Analytics", analytics_path, :analytics, active: controller_name == "analytics" %>
+  <% end %>
+  <%= nav_link "Audit Log", audit_events_path, :audit, active: controller_name == "audit_events" %>
+  <% if nav_project %>
+    <%= nav_link "API Keys", api_keys_path, :keys, active: controller_name == "api_keys" %>
+  <% end %>
+  <div class="mt-3 border-t border-line pt-3 flex flex-col gap-0.5">
+    <%= nav_link "Members", members_path, :members, active: controller_name == "members" %>
+    <%= nav_link "Settings", settings_path, :settings, active: controller_name == "settings" %>
+    <%= nav_link "Documentation", docs_path, :docs, active: controller_name == "docs" %>
+  </div>
+</nav>
+<% if current_organization.demo? %>
+  <p class="mt-4 px-2.5 text-[0.8125rem] text-ink-3">Demo workspace. People, flags and traffic here are made up.</p>
+<% end %>

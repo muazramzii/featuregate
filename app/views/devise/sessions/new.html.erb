@@ -1,0 +1,19 @@
+<h1 class="mb-4"><%= page_title "Sign in" %></h1>
+<%= form_with model: resource, as: resource_name, url: session_path(resource_name), class: "grid gap-4" do |form| %>
+  <div>
+    <%= form.label :email, class: "label" %>
+    <%= form.email_field :email, class: "input", autocomplete: "email", autofocus: true, required: true %>
+  </div>
+  <div>
+    <%= form.label :password, class: "label" %>
+    <%= form.password_field :password, class: "input", autocomplete: "current-password", required: true %>
+  </div>
+  <label class="flex gap-2"><%= form.check_box :remember_me, class: "check" %><span>Keep me signed in for two weeks</span></label>
+  <%= form.submit "Sign in", class: "btn btn-primary" %>
+<% end %>
+<% content_for :below do %>
+  <p class="mt-4 flex flex-wrap justify-between gap-2">
+    <%= link_to "Create an account", new_user_registration_path, class: "link" %>
+    <%= link_to "Reset your password", new_password_path(resource_name), class: "link" %>
+  </p>
+<% end %>

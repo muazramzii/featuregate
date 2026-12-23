@@ -1,0 +1,69 @@
+<% can_manage = policy(current_organization.invitations.new(role: "viewer")).create? %>
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <h1><%= page_title "Members" %></h1>
+  <% if can_manage %>
+    <%= render "shared/dialog", title: "Invite someone", button: "Invite someone", button_icon: :plus, button_class: "btn btn-primary" do %>
+      <%= form_with url: invitations_path, scope: :invitation, class: "grid gap-4" do |form| %>
+        <div><%= form.label :email, class: "label" %><%= form.email_field :email, class: "input", required: true, placeholder: "name@company.com" %></div>
+        <div>
+          <%= form.label :role, class: "label" %>
+          <%= form.select :role, Permissions::ROLES.reject { |role| role == "owner" && !current_membership.owner? }.map { |role| [ Permissions.label(role), role ] }, { selected: "developer" }, class: "input" %>
+          <p class="hint mt-1"><%= link_to "What each role can do", settings_path(anchor: "roles"), class: "link" %></p>
+        </div>
+        <%= render "shared/dialog_actions", form: form, submit: "Create invitation" %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>
+
+<% if @invite_url %>
+  <section class="panel panel-body mb-5" data-controller="clipboard">
+    <h2>Invitation link</h2>
+    <p class="mb-2 mt-0.5 text-ink-2">It works once, for seven days, and is shown only now.</p>
+    <div class="flex gap-2">
+      <label class="sr-only" for="invite_url">Invitation link</label>
+      <input id="invite_url" class="input font-mono" readonly value="<%= @invite_url %>" data-clipboard-target="source">
+      <button type="button" class="btn" data-action="clipboard#copy"><%= icon :copy %><span data-clipboard-target="label" aria-live="polite">Copy</span></button>
+    </div>
+  </section>
+<% end %>
+
+<section class="panel">
+  <ul class="rows">
+    <% @members.each do |member| %>
+      <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+        <div class="min-w-52 grow">
+          <p class="font-semibold"><%= member.user.name %><% if member == current_membership %> <span class="font-normal text-ink-3">(you)</span><% end %></p>
+          <p class="text-ink-2"><%= member.user.email %></p>
+        </div>
+        <% if policy(member).update? %>
+          <%= form_with model: member, url: member_path(member), scope: :membership, method: :patch, class: "flex items-center gap-2", data: { controller: "autosubmit" } do |form| %>
+            <%= form.label :role, "Role of #{member.user.name}", class: "sr-only", for: "role_#{member.id}" %>
+            <%= form.select :role, Permissions::ROLES.reject { |role| role == "owner" && !current_membership.owner? }.map { |role| [ Permissions.label(role), role ] }, {}, id: "role_#{member.id}", class: "input", data: { action: "autosubmit#submit" } %>
+          <% end %>
+          <%= render "shared/dialog", title: member == current_membership ? "Leave this workspace" : "Remove #{member.user.name}", button: member == current_membership ? "Leave" : "Remove", button_class: "btn btn-danger", button_label: member == current_membership ? "Leave this workspace" : "Remove #{member.user.name}" do %>
+            <p>They lose access immediately. Flags they own stay and have no owner. Their name stays in the history.</p>
+            <%= form_with url: member_path(member), method: :delete do |form| %><%= render "shared/dialog_actions", form: form, submit: member == current_membership ? "Leave workspace" : "Remove member", submit_class: "btn btn-stop" %><% end %>
+          <% end %>
+        <% else %>
+          <span class="text-ink-2"><%= Permissions.label(member.role) %></span>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+</section>
+
+<% if can_manage && @invitations.any? %>
+  <section class="panel mt-5">
+    <div class="panel-head"><h2>Open invitations</h2></div>
+    <ul class="rows">
+      <% @invitations.each do |invitation| %>
+        <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+          <div class="min-w-52 grow"><p class="font-semibold"><%= invitation.email %></p><p class="text-ink-2"><%= Permissions.label(invitation.role) %>, invited by <%= invitation.inviter.name %></p></div>
+          <span class="text-ink-2"><%= invitation.expired? ? "Expired" : "Expires" %> <%= time_ago(invitation.expires_at) %></span>
+          <% if policy(invitation).destroy? %><%= button_to "Revoke", invitation_path(invitation), method: :delete, class: "btn", "aria-label": "Revoke the invitation for #{invitation.email}" %><% end %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

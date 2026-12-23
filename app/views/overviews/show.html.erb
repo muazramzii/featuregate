@@ -1,0 +1,94 @@
+<%= turbo_refreshes_with method: :morph, scroll: :preserve %>
+<%= turbo_stream_from current_environment %>
+<% totals = @summary.totals %>
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <h1><%= page_title "#{current_project.name} overview" %></h1>
+  <% if policy(FeatureFlag.new(project: current_project)).create? %><%= link_to new_flag_path, class: "btn btn-primary" do %><%= icon :plus %>New flag<% end %><% end %>
+</div>
+
+<dl class="panel mb-5 grid grid-cols-2 divide-line max-sm:divide-y sm:grid-cols-4 sm:divide-x">
+  <% [ [ "Flags on in #{current_environment.name}", "#{@enabled_count} of #{@flag_count}", flags_path(state: "on") ],
+       [ "Waiting for review", @pending_count, releases_path ],
+       [ "Unchanged for #{current_organization.stale_after_days} days", @stale_count, flags_path(lifecycle: "stale") ],
+       [ "Evaluations, last 24 hours", number_with_delimiter(totals.count), analytics_path ] ].each do |label, value, path| %>
+    <div class="p-4">
+      <dt class="text-ink-2"><%= label %></dt>
+      <dd class="mt-0.5 text-xl font-semibold tabular-nums"><%= link_to value, path, class: "hover:underline underline-offset-4" %></dd>
+    </div>
+  <% end %>
+</dl>
+
+<div class="grid items-start gap-5 lg:grid-cols-3">
+  <section class="panel lg:col-span-2">
+    <div class="panel-head">
+      <h2>Evaluations per hour in <%= current_environment.name %></h2>
+      <%= render "shared/simulated" %>
+    </div>
+    <div class="panel-body">
+      <% if totals.count.zero? %>
+        <div class="empty"><strong>No evaluations in the last 24 hours</strong><p>Connect an app with an API key for <%= current_environment.name %>. <%= link_to "Read the quickstart", docs_path, class: "link" %></p></div>
+      <% else %>
+        <p class="mb-4 text-ink-2"><%= number_with_delimiter(totals.count) %> evaluations, <%= share_text(totals.errors, totals.count) %> with errors, <%= number_with_precision(totals.average_latency_ms, precision: 1) %> ms average server time.</p>
+        <%= column_chart @summary.timeline, range: @summary.range, label: "Evaluations per hour, last 24 hours" %>
+      <% end %>
+    </div>
+  </section>
+
+  <div class="grid gap-5">
+    <section class="panel">
+      <div class="panel-head"><h2>Waiting for review</h2><% if @pending_count > @pending.size %><%= link_to "All #{@pending_count}", releases_path, class: "link" %><% end %></div>
+      <% if @pending.any? %>
+        <ul class="rows">
+          <% @pending.each do |release| %>
+            <li class="px-4 py-3">
+              <%= link_to release_path(release), class: "row-link" do %><code><%= release.feature_flag.key %></code><% end %>
+              <p class="text-ink-2"><%= release.title %> in <%= release.environment.name %></p>
+              <p class="hint"><%= release.author.name %>, <%= time_ago(release.created_at) %></p>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <div class="empty"><strong>Nothing to review</strong><p>Production changes appear here when someone proposes one.</p></div>
+      <% end %>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Possibly finished with</h2><% if @stale_count > @stale_flags.size %><%= link_to "All #{@stale_count}", flags_path(lifecycle: "stale"), class: "link" %><% end %></div>
+      <% if @stale_flags.any? %>
+        <ul class="rows">
+          <% @stale_flags.each do |flag| %>
+            <li class="px-4 py-2.5"><%= link_to flag_path(key: flag.key), class: "row-link" do %><code><%= flag.key %></code><% end %></li>
+          <% end %>
+        </ul>
+        <p class="hint border-t border-line px-4 py-2.5">No environment has changed for <%= current_organization.stale_after_days %> days. Remove the flag from your code, then archive it.</p>
+      <% else %>
+        <div class="empty"><strong>No stale flags</strong><p>Temporary flags show up here after <%= current_organization.stale_after_days %> days without a change.</p></div>
+      <% end %>
+    </section>
+  </div>
+</div>
+
+<section class="panel mt-5">
+  <div class="panel-head"><h2>Recent changes in every environment</h2><%= link_to "Audit log", audit_events_path, class: "link" %></div>
+  <% if @recent.any? %>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Flag</th><th scope="col">Environment</th><th scope="col">Change</th><th scope="col" class="max-md:hidden">Reason</th><th scope="col">When</th></tr></thead>
+        <tbody>
+          <% @recent.each do |version| %>
+            <% config = version.flag_config %>
+            <tr>
+              <td><%= link_to version_flag_path(env_key: config.environment.key, key: config.feature_flag.key, number: version.version_number), class: "row-link" do %><code><%= config.feature_flag.key %></code><% end %></td>
+              <td><%= environment_badge(config.environment) %></td>
+              <td><%= kind_label(version.change_kind) %><span class="block text-ink-3"><%= version.author_name %></span></td>
+              <td class="max-w-sm text-ink-2 max-md:hidden"><%= version.reason %></td>
+              <td class="whitespace-nowrap text-ink-2"><%= time_ago(version.created_at) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <div class="empty"><strong>No changes yet</strong><p>Turn a flag on somewhere and it shows up here.</p></div>
+  <% end %>
+</section>

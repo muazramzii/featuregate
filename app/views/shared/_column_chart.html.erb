@@ -1,0 +1,47 @@
+<%# locals: (timeline:, points:, top:, range:, label:) %>
+<% slot = 100.0 / timeline.size %>
+<% every = { "24h" => 6, "7d" => 1, "30d" => 7 }.fetch(range.key) %>
+<div class="flex gap-2">
+  <div class="relative h-40 w-9 shrink-0 text-right text-xs text-ink-3 tabular-nums" aria-hidden="true">
+    <span class="absolute right-0 top-0 -translate-y-1/2"><%= compact_number(top) %></span>
+    <span class="absolute right-0 top-1/2 -translate-y-1/2"><%= compact_number(top / 2.0) %></span>
+    <span class="absolute bottom-0 right-0 translate-y-1/2">0</span>
+  </div>
+  <div class="min-w-0 grow">
+    <div class="plot bars-<%= range.key %>" data-controller="chart" data-chart-points-value="<%= points.to_json %>" tabindex="0" role="group" aria-label="<%= label %>. Use the left and right arrow keys to read each bar."
+      data-action="pointermove->chart#move pointerleave->chart#hide keydown->chart#key blur->chart#hide">
+      <svg aria-hidden="true">
+        <line class="plot-grid" x1="0" x2="100%" y1="0.5" y2="0.5" /><line class="plot-grid" x1="0" x2="100%" y1="50%" y2="50%" />
+        <% timeline.each_with_index do |(_, count), index| %>
+          <% next if count.zero? %>
+          <% height = [ (count.fdiv(top) * ChartsHelper::PLOT_HEIGHT).round(1), 2 ].max %>
+          <svg x="<%= ((index + 0.5) * slot).round(3) %>%"><rect class="bar" data-chart-target="bar" data-index="<%= index %>" y="<%= (ChartsHelper::PLOT_HEIGHT - height).round(1) %>" height="<%= height + 4 %>" rx="<%= height > 6 ? 4 : 1 %>" /></svg>
+        <% end %>
+        <line class="plot-base" x1="0" x2="100%" y1="159.5" y2="159.5" />
+      </svg>
+      <div class="tooltip" data-chart-target="tooltip" aria-live="polite" hidden></div>
+    </div>
+    <div class="relative mt-1 h-5 text-xs text-ink-3" aria-hidden="true">
+      <svg width="100%" height="20">
+        <% timeline.each_with_index do |(time, _), index| %>
+          <% next unless (index % every).zero? %>
+          <text x="<%= ((index + 0.5) * slot).round(3) %>%" y="14" text-anchor="<%= index.zero? && range.key != "7d" ? "start" : "middle" %>" fill="currentColor"><%= range.label_for(time) %></text>
+        <% end %>
+      </svg>
+    </div>
+  </div>
+</div>
+<details class="mt-2">
+  <summary class="link inline-block">Show the numbers</summary>
+  <div class="mt-2 max-h-64 overflow-auto">
+    <table class="table">
+      <caption class="sr-only"><%= label %></caption>
+      <thead><tr><th scope="col"><%= range.unit == :hour ? "Hour starting (UTC)" : "Day (UTC)" %></th><th scope="col" class="num">Evaluations</th></tr></thead>
+      <tbody>
+        <% timeline.reverse_each do |time, count| %>
+          <tr><td><%= range.unit == :hour ? time.strftime("%-d %b, %H:%M") : time.strftime("%-d %b %Y") %></td><td class="num"><%= number_with_delimiter(count) %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</details>

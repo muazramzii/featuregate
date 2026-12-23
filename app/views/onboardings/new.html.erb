@@ -1,0 +1,15 @@
+<h1><%= page_title "Create a workspace" %></h1>
+<p class="mb-4 mt-1 text-ink-2">A workspace holds your team and its projects. The first project starts with development, staging and production environments.</p>
+<%= form_with url: onboarding_path, scope: :onboarding, class: "grid gap-4" do |form| %>
+  <%= problem_list @errors, title: "The workspace was not created" %>
+  <div>
+    <%= form.label :name, "Workspace name", class: "label" %>
+    <%= form.text_field :name, value: @form[:name], class: "input", required: true, maxlength: 120, autofocus: true, placeholder: "Your company or team" %>
+  </div>
+  <div>
+    <%= form.label :project_name, "First project", class: "label" %>
+    <%= form.text_field :project_name, value: @form[:project_name], class: "input", required: true, maxlength: 120, placeholder: "The app that will use flags" %>
+  </div>
+  <%= form.submit "Create workspace", class: "btn btn-primary" %>
+<% end %>
+<% content_for :below do %><p class="mt-4 text-ink-2">Joining a team that already uses FeatureGate? Open the invitation link they sent you instead.</p><% end %>

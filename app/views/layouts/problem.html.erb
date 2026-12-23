@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <%= render "layouts/head" %>
+  </head>
+  <body>
+    <main class="mx-auto max-w-md px-4 pt-24">
+      <div class="mb-6"><%= link_to root_path, class: "text-ink" do %><%= render "shared/logo" %><% end %></div>
+      <%= yield %>
+    </main>
+  </body>
+</html>

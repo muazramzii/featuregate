@@ -1,0 +1,24 @@
+<%# locals: (form:, flag:) %>
+<div>
+  <%= form.label :name, class: "label" %>
+  <%= form.text_field :name, class: "input", required: true, maxlength: 120, placeholder: "New checkout" %>
+</div>
+<div>
+  <%= form.label :description, "Description (optional)", class: "label" %>
+  <%= form.text_area :description, class: "input", maxlength: 2000, placeholder: "What it controls and when it can be removed" %>
+</div>
+<div class="grid gap-4 sm:grid-cols-2">
+  <div>
+    <%= form.label :owner_id, "Owner", class: "label" %>
+    <%= form.select :owner_id, member_options, { include_blank: "Nobody" }, class: "input" %>
+  </div>
+  <div>
+    <%= form.label :lifecycle, class: "label" %>
+    <%= form.select :lifecycle, [ [ "Active: temporary, remove later", "active" ], [ "Permanent: never called stale", "permanent" ], [ "Deprecated: being removed", "deprecated" ] ], {}, class: "input" %>
+  </div>
+</div>
+<div>
+  <%= form.label :tag_list, "Tags (optional)", class: "label" %>
+  <%= form.text_field :tag_list, value: flag.tags.join(", "), class: "input", placeholder: "checkout, experiment", "aria-describedby": "tag_hint" %>
+  <p class="hint mt-1" id="tag_hint">Separate tags with commas.</p>
+</div>

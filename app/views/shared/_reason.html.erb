@@ -1,0 +1,7 @@
+<%# locals: (form:, field: :reason, label: "Reason", hint: nil, required: true, value: nil, id: nil) %>
+<% id ||= "#{field}_#{SecureRandom.hex(3)}" %>
+<div>
+  <%= form.label field, label, for: id, class: "label" %>
+  <%= form.text_area field, id: id, rows: 3, maxlength: 1000, required: required, value: value, class: "input", "aria-describedby": ("#{id}_hint" if hint) %>
+  <% if hint %><p class="hint mt-1" id="<%= id %>_hint"><%= hint %></p><% end %>
+</div>

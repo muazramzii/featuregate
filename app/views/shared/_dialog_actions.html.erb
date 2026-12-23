@@ -1,0 +1,5 @@
+<%# locals: (form:, submit:, submit_class: "btn btn-primary", data: {}) %>
+<div class="mt-4 flex flex-wrap justify-end gap-2">
+  <button type="button" class="btn" data-action="dialog#close">Cancel</button>
+  <%= form.button submit, type: "submit", name: nil, class: submit_class, data: data %>
+</div>

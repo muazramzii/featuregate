@@ -1,0 +1,13 @@
+<title><%= [ content_for(:title), "FeatureGate" ].compact_blank.join(" · ") %></title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<%= csrf_meta_tags %>
+<%= csp_meta_tag %>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.png">
+<%# Sets the theme before the first paint. The theme controller keeps it up to date. %>
+<%= javascript_tag nonce: true do %>
+  document.documentElement.dataset.theme = "<%= j theme %>" === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : "<%= j theme %>"
+<% end %>
+<%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
+<%= javascript_importmap_tags %>
+<%= yield :head %>

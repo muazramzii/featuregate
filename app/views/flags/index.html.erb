@@ -1,0 +1,48 @@
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <h1><%= page_title "Feature flags" %></h1>
+  <% if policy(FeatureFlag.new(project: current_project)).create? && !current_project.archived? %><%= link_to new_flag_path, class: "btn btn-primary" do %><%= icon :plus %>New flag<% end %><% end %>
+</div>
+<%= form_with url: flags_path, method: :get, class: "mb-4 grid grid-cols-2 gap-3 md:grid-cols-[1.6fr_1fr_1fr_1fr_1fr_auto] md:items-end", data: { controller: "autosubmit" } do |form| %>
+  <div class="max-md:col-span-2"><%= form.label :q, "Key, name or description", class: "label" %><%= form.search_field :q, value: @filter.query, class: "input" %></div>
+  <% [ [ :state, "State in #{current_environment.name}", [ [ "On or off", "" ], [ "On", "on" ], [ "Off", "off" ] ], @filter.state ],
+       [ :lifecycle, "Lifecycle", [ [ "Not archived", "live" ], [ "Active", "active" ], [ "Permanent", "permanent" ], [ "Deprecated", "deprecated" ], [ "Stale", "stale" ], [ "Archived", "archived" ] ], @filter.lifecycle ],
+       [ :type, "Type", [ [ "Any type", "" ] ] + FeatureFlag::VALUE_TYPES.map { |type| [ type == "json" ? "JSON" : type.humanize, type ] }, @filter.value_type ],
+       [ :tag, "Tag", [ [ "Any tag", "" ] ] + (@tags | [ @filter.tag ].compact).map { |tag| [ tag, tag ] }, @filter.tag ] ].each do |name, label, options, selected| %>
+    <div><%= form.label name, label, class: "label truncate" %><%= form.select name, options_for_select(options, selected), {}, class: "input", data: { action: "autosubmit#submit" } %></div>
+  <% end %>
+  <%= form.button "Search", name: nil, class: "btn max-md:col-span-2" %>
+<% end %>
+<section class="panel">
+  <% if @page.any? %>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Flag</th><th scope="col">In <%= current_environment.name %></th><th scope="col" class="max-md:hidden">Default serves</th><th scope="col" class="max-lg:hidden">Other environments</th><th scope="col" class="max-lg:hidden">Owner</th><th scope="col" class="max-md:hidden">Last change here</th></tr></thead>
+        <tbody>
+          <% @page.records.each do |flag| %>
+            <% configs = flag.flag_configs.index_by(&:environment_id) %>
+            <% config = configs.fetch(current_environment.id) %>
+            <tr>
+              <td>
+                <%= link_to flag_path(key: flag.key), class: "row-link" do %><code><%= flag.key %></code><% end %>
+                <span class="block text-ink-2"><%= flag.name %></span>
+                <% if flag.tags.any? || flag.lifecycle != "active" %>
+                  <span class="mt-1 flex flex-wrap gap-1"><% if flag.lifecycle != "active" %><%= badge flag.lifecycle.humanize %><% end %><% flag.tags.each do |tag| %><span class="tag"><%= tag %></span><% end %></span>
+                <% end %>
+              </td>
+              <td><%= on_off(config.enabled) %></td>
+              <td class="max-w-56 text-ink-2 max-md:hidden"><%= config.enabled ? Snapshots::Describer.default(config.snapshot) : config.snapshot["off_variation"] %><% if config.enabled && config.snapshot["rules"].any? %><span class="block text-ink-3">after <%= pluralize(config.snapshot["rules"].size, "rule") %></span><% end %></td>
+              <td class="max-lg:hidden"><span class="flex flex-col gap-1"><% flag.flag_configs.reject { |item| item == config }.sort_by { |item| Environment::KINDS.index(item.environment.kind) }.each do |other| %><span class="flex items-center gap-1.5"><%= on_off(other.enabled) %><span class="text-ink-2"><%= other.environment.name %></span></span><% end %></span></td>
+              <td class="text-ink-2 max-lg:hidden"><%= flag.owner&.name || "Nobody" %></td>
+              <td class="whitespace-nowrap text-ink-2 max-md:hidden"><%= time_ago(config.current_version.created_at) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <%= render "shared/pager", page: @page %>
+  <% elsif @total.zero? %>
+    <div class="empty"><strong>No flags yet</strong><p>Create a flag, put it around new code, and decide later who sees it. A new flag is off everywhere.</p></div>
+  <% else %>
+    <div class="empty"><strong>No flags match</strong><p>Try fewer filters. <%= link_to "Show all flags", flags_path, class: "link" %></p></div>
+  <% end %>
+</section>

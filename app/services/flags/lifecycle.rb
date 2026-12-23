@@ -1,6 +1,14 @@
 module Flags
   # Metadata edits, archive and restore, and changes to the variation list.
   class Lifecycle
+    # Every variation a snapshot can currently hand out.
+    def self.served_keys(snapshot)
+      served = ->(weights) { weights.to_h.select { |_, points| points.positive? }.keys }
+      keys = [ snapshot["off_variation"], snapshot["default_variation"], *served.call(snapshot["default_weights"]) ]
+      snapshot["rules"].each { |rule| keys.concat([ rule["serve"]["variation"], *served.call(rule["serve"]["weights"]) ]) }
+      keys.compact.uniq
+    end
+
     def initialize(flag, membership)
       @flag = flag
       @membership = membership
@@ -79,7 +87,7 @@ module Flags
 
       FeatureFlag.transaction do
         configs = lock_configs
-        serving = configs.select { |config| serves?(config.snapshot, variation.key) }
+        serving = configs.select { |config| self.class.served_keys(config.snapshot).include?(variation.key) }
         if serving.any?
           names = serving.map { |config| config.environment.name }.to_sentence
           raise DomainError::InvalidState, "\"#{variation.key}\" is still served in #{names}. Stop serving it there first."
@@ -96,15 +104,6 @@ module Flags
     def lock_configs
       @flag.lock!
       @flag.flag_configs.includes(:environment, :current_version).order(:id).lock("FOR UPDATE OF flag_configs").to_a
-    end
-
-    def serves?(snapshot, key)
-      outcomes = [ snapshot["off_variation"], snapshot["default_variation"], *snapshot["default_weights"]&.select { |_, weight| weight.positive? }&.keys ]
-      snapshot["rules"].each do |rule|
-        outcomes << rule["serve"]["variation"]
-        outcomes.concat(rule["serve"]["weights"].select { |_, weight| weight.positive? }.keys) if rule["serve"]["weights"]
-      end
-      outcomes.include?(key)
     end
 
     def close_open_work(config)

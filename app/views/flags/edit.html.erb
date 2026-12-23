@@ -1,0 +1,7 @@
+<h1 class="mb-4"><%= page_title "Edit #{@flag.key}" %></h1>
+<%= form_with model: @flag, url: flag_path(key: @flag.key), scope: :flag, method: :patch, class: "panel panel-body grid max-w-3xl gap-4" do |form| %>
+  <%= problem_list @problems %>
+  <p class="text-ink-2">These details describe the flag. They don't change what it serves, so they apply without a review.</p>
+  <%= render "flags/details_fields", form: form, flag: @flag %>
+  <div class="flex gap-2"><%= form.submit "Save details", class: "btn btn-primary" %><%= link_to "Cancel", flag_path(key: @flag.key), class: "btn" %></div>
+<% end %>

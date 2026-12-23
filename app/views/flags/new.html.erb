@@ -1,0 +1,24 @@
+<h1 class="mb-4"><%= page_title "New flag" %></h1>
+<%= form_with model: @flag, url: flags_path, scope: :flag, class: "panel panel-body grid max-w-3xl gap-4", data: { controller: "reveal" } do |form| %>
+  <%= problem_list @problems, title: "The flag was not created" %>
+  <div>
+    <%= form.label :key, class: "label" %>
+    <%= form.text_field :key, class: "input font-mono", required: true, maxlength: 64, autofocus: true, placeholder: "new-checkout", "aria-describedby": "flag_key_hint" %>
+    <p class="hint mt-1" id="flag_key_hint">What your code asks for. It can't be changed later.</p>
+  </div>
+  <%= render "flags/details_fields", form: form, flag: @flag %>
+  <div>
+    <%= form.label :value_type, "Type", class: "label" %>
+    <%= form.select :value_type, [ [ "Boolean: on or off", "boolean" ], [ "String", "string" ], [ "Number", "number" ], [ "JSON object or array", "json" ] ], {}, class: "input", data: { reveal_target: "source", action: "reveal#update" }, "aria-describedby": "flag_type_hint" %>
+    <p class="hint mt-1" id="flag_type_hint">The type can't be changed later.</p>
+  </div>
+  <fieldset data-reveal-target="panel" data-when="string number json" data-controller="rows" data-rows-min-value="2" data-rows-max-value="<%= FlagVariation::MAX_PER_FLAG %>">
+    <legend class="label">Variations</legend>
+    <p class="hint">The last one is served while the flag is off. Keys and values can't be edited later, but you can add more.</p>
+    <ul class="rows" data-rows-target="list"><% @variations.each_with_index do |row, index| %><%= render "flags/variation_row", id: index, row: row %><% end %></ul>
+    <template data-rows-target="template"><%= render "flags/variation_row", id: "NEW_ROW", row: { key: "", name: "", value: "" } %></template>
+    <button type="button" class="btn mt-2" data-action="rows#add" data-rows-target="add"><%= icon :plus %>Add variation</button>
+    <p class="sr-only" aria-live="polite" data-rows-target="status"></p>
+  </fieldset>
+  <div class="flex gap-2"><%= form.submit "Create flag", class: "btn btn-primary" %><%= link_to "Cancel", flags_path, class: "btn" %></div>
+<% end %>

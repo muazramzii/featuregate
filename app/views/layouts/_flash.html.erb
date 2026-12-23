@@ -1,0 +1,12 @@
+<% if notice.present? %>
+  <div class="notice notice-good mb-4" role="status" data-controller="flash">
+    <%= icon :check %><p class="grow"><%= notice %></p>
+    <button type="button" class="self-start" data-action="flash#dismiss" aria-label="Dismiss message"><%= icon :close %></button>
+  </div>
+<% end %>
+<% if alert.present? %>
+  <div class="notice notice-bad mb-4" role="alert" data-controller="flash">
+    <%= icon :alert %><p class="grow"><%= alert %></p>
+    <button type="button" class="self-start" data-action="flash#dismiss" aria-label="Dismiss message"><%= icon :close %></button>
+  </div>
+<% end %>
