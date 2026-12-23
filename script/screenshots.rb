@@ -80,6 +80,7 @@ if $PROGRAM_NAME == __FILE__
   desktop.shoot("04-rollout", "#{production}/releases?view=open") { |browser| follow(browser, "new-checkout") }
   desktop.shoot("05-approval", "#{production}/releases") { |browser| follow(browser, "search-ranking") }
   desktop.shoot("06-analytics", "#{production}/analytics")
+  desktop.shoot("10-automatic-brake", "#{production}/releases?view=review") { |browser| follow(browser, "address-autofill") }
   desktop.close
 
   developer = Camera.new(account: "priya")

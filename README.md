@@ -12,6 +12,7 @@ FeatureGate separates the two:
 
 - **Code ships switched off.** The application asks FeatureGate which variation a customer gets.
 - **Releases grow in steps.** 10%, then 50%, then everyone, and a customer who has the feature keeps it.
+- **A bad release stops itself.** If the new code fails more often than the old, the rollout stops before the next step.
 - **Production has two pairs of eyes.** One person proposes, another approves exactly that configuration.
 - **There is a way out.** A kill switch turns a flag off for the next request, and any earlier version can be brought back.
 
@@ -23,9 +24,9 @@ FeatureGate separates the two:
 | Environments | Development, staging and production per project, each with its own configuration and keys |
 | Targeting | Ordered rules with typed conditions, reusable versioned segments, percentage splits, a tester that explains each decision |
 | Releases | Change requests with exact differences, second-person approval, scheduled or manual rollout steps |
-| Safety | Kill switch with a mandatory reason, rollback as a new version, stale changes refused with HTTP 409 |
-| API and SDKs | Single and batch evaluation, deduplicated telemetry, Ruby and TypeScript server SDKs, OpenAPI description |
-| Insight | Evaluations per hour, variation and reason, flags that may be finished, searchable audit log |
+| Safety | Automatic brake for rollouts, kill switch with a mandatory reason, rollback as a new version, stale changes refused with HTTP 409 |
+| API and SDKs | Single and batch evaluation, deduplicated telemetry and results, Ruby and TypeScript server SDKs, OpenAPI description |
+| Insight | Evaluations per hour, variation and reason, configuration changes marked on a flag's chart, flags that may be finished, searchable audit log |
 | Workspaces | Six roles, invitations, several workspaces per account, scoped and rotatable API keys |
 | Interface | Light and dark themes, phone layout, keyboard operation, live updates of open pages |
 
@@ -104,7 +105,35 @@ await client.boolean("new-checkout", { targeting_key: "customer-42" }, false);
 
 An SDK call never raises because FeatureGate is slow or down. It waits at most one second including one retry, then returns the default you passed. Both SDKs are for servers: a key can evaluate every flag in its environment, so it doesn't belong in a web page or mobile app. They pass the same [contract cases](sdk/contract/cases.json) and aren't published to a package registry.
 
-[`examples/checkout`](examples/checkout/README.md) is a small shop page and a rollout script that use them. The full API is described in [docs/api/openapi.yaml](docs/api/openapi.yaml).
+[`examples/checkout`](examples/checkout/README.md) is a small shop page and two scripts that use them. The full API is described in [docs/api/openapi.yaml](docs/api/openapi.yaml).
+
+## Automatic brake
+
+![A rollout that the automatic brake stopped, with the failure rates of both variations](docs/screenshots/10-automatic-brake.png)
+
+Your application reports whether the code behind a variation worked. The SDK counts and sends the totals in the background:
+
+```ruby
+served = client.evaluate("new-checkout", default: false, context: context)
+begin
+  served.value ? pay_with_new_checkout : pay_with_old_checkout
+  client.record("new-checkout", served, ok: true)
+rescue PaymentError
+  client.record("new-checkout", served, ok: false)
+  raise
+end
+```
+
+FeatureGate compares the two variations about every 30 seconds and before each step. When the new one fails clearly more often, the rollout holds its percentage or puts everyone back, whichever the plan says. The people who planned and approved it get an email if mail is configured.
+
+To watch it happen, run a made-up shop whose new feature fails for 20% of its customers. It takes about a minute:
+
+```sh
+docker compose exec web bin/rails demo:key
+docker compose exec -e FEATUREGATE_API_KEY=... web ruby examples/checkout/brake.rb
+```
+
+The brake is built to be sure, not quick. In a simulation with 100 results per 30 seconds, it usually needed 2 to 6 minutes to stop a feature that fails 20% instead of 1% of the time. Of 203 healthy rollouts per setting, it stopped at most 1 by accident. With little traffic it needs much longer. The rule and all measurements are in [docs/workflows.md](docs/workflows.md#automatic-brake) and [docs/testing.md](docs/testing.md#how-well-the-brake-works).
 
 ## Architecture
 
@@ -128,7 +157,7 @@ flowchart LR
   web --> evaluator
   services --> db
   evaluator -. reads the current version .-> db
-  worker -- due rollout steps, outbox --> services
+  worker -- due rollout steps, brake checks, outbox --> services
   worker -- live updates --> db
   db -- Solid Cable --> web
 ```
@@ -191,6 +220,7 @@ erDiagram
   ROLLOUT_PLANS ||--|{ ROLLOUT_STEPS : contains
   ENVIRONMENTS ||--o{ API_KEYS : authenticates
   FLAG_CONFIGS ||--o{ EVALUATION_BUCKETS : counts
+  FLAG_CONFIGS ||--o{ OUTCOME_BUCKETS : "worked or failed"
 ```
 
 The database enforces the rules that matter most, not only the application:
@@ -236,14 +266,15 @@ The suite covers the evaluator, database constraints, concurrent edits, permissi
 | Rules pin a segment version | Editing a segment can't change production behind a reviewer's back | Each flag has to pick up a new segment version |
 | Jobs, cache and live updates use PostgreSQL | One system to run, back up and monitor | Less headroom than a separate broker |
 | An outbox next to the change | A notification can't be lost between commit and queue | Handlers have to tolerate a repeated delivery |
+| The brake asks for a large and certain difference | It compares every 30 seconds, and a looser rule stopped healthy rollouts by accident | Small increases, and problems with little traffic, take long to notice or stay unnoticed |
 | Counters don't wait for the disk | Evaluations answer sooner | A database crash can lose the last moments of counts |
 | Admins can't approve production changes | Managing people and releasing software stay separate duties | Releasing to production always takes two people |
 
 ## Limitations
 
-- FeatureGate doesn't measure whether your application is healthy, so a rollout never advances or stops because of errors. A person or the schedule does that.
+- The automatic brake knows only what your application reports. It doesn't watch latency or revenue, and it stops watching once the last step has run.
 - SDKs ask the server for each evaluation. There is no streaming and no local rule evaluation. An optional last-known cache can serve an older value while the API can't be reached.
-- The SDKs don't send telemetry on their own. The events endpoint is there for applications that want it.
+- The SDKs send results only when your code records them, and no evaluation events. The events endpoint is there for applications that want it.
 - There is no management API: flags are changed in the dashboard.
 - One PostgreSQL server and one region. High availability is the operator's job.
 - The audit log can't be edited through the application, but someone with administrator access to the database can still change it.

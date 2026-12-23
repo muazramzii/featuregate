@@ -33,7 +33,7 @@ To see the production image without TLS on your own computer, set `FEATUREGATE_F
 | `JOB_CONCURRENCY` | `1` | Worker processes |
 | `DB_POOL` | follows the threads | Database connections per process |
 | `RAILS_LOG_LEVEL` | `info` | Log detail |
-| `SMTP_ADDRESS`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | none, port `587` | Mail server. Without it, password resets don't work and invitation links are copied by hand. |
+| `SMTP_ADDRESS`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | none, port `587` | Mail server. Without it, password resets don't work, invitation links are copied by hand, and nobody gets an email when the brake stops a rollout. |
 | `MAIL_FROM` | `no-reply@featuregate.example` | Sender |
 | `SOLID_QUEUE_IN_PUMA` | off | Runs jobs inside the web process, for very small installations |
 | `FEATUREGATE_SEED_DEMO`, `DEMO_PASSWORD` | off | Demo workspace |
@@ -124,7 +124,7 @@ SELECT count(*) FROM rollout_steps s JOIN rollout_plans p ON p.id = s.rollout_pl
 WHERE p.state = 'active' AND s.state = 'pending' AND s.scheduled_at < now() - interval '5 minutes';
 ```
 
-A stopped worker delays scheduled steps and live updates. Evaluations, edits, approvals and the kill switch keep working.
+A stopped worker delays scheduled steps and live updates, and the automatic brake checks only when someone runs a step by hand. Evaluations, edits, approvals and the kill switch keep working.
 
 Logs go to standard output, one request id per line. The same id is in API errors and in the audit log.
 

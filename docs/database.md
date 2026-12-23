@@ -35,7 +35,7 @@ Every table has an `id`. "Times" means `created_at` and `updated_at`.
 | Table | Columns | Rules |
 | --- | --- | --- |
 | `change_requests` | `flag_config_id`, `base_version_id`, `proposed_snapshot` JSONB, `proposed_checksum`, `kind`, `state`, `requester_id`, `reviewer_id`, `reason`, `review_note`, `submitted_at`, `reviewed_at`, `applied_at`, `applied_version_id`, times | Reviewer differs from requester. Reviewed states have a reviewer. The proposal is frozen once submitted. Base and applied version belong to the same configuration. |
-| `rollout_plans` | `flag_config_id`, `expected_version_id`, `state`, `created_by_id`, `reviewer_id`, `reason`, `stop_reason`, `reviewed_at`, `completed_at`, `cancelled_at`, times | One open plan per configuration. Reviewer differs from author. |
+| `rollout_plans` | `flag_config_id`, `expected_version_id`, `target_variation`, `state`, `created_by_id`, `reviewer_id`, `reason`, `stop_reason`, `brake_action`, `brake_max_increase`, `brake_min_outcomes`, `brake_evidence` JSONB, `reviewed_at`, `paused_at`, `resumed_at`, `completed_at`, `cancelled_at`, times | One open plan per configuration. Reviewer differs from author. The three brake settings are all set or all empty, and within their limits. Only a plan with a brake can be paused. |
 | `rollout_steps` | `rollout_plan_id`, `sequence`, `scheduled_at`, `weights` JSONB, `state`, `applied_version_id`, `applied_at`, times | Sequence unique in the plan. An applied step names its version and time. |
 
 ### Access, history and counters
@@ -46,7 +46,8 @@ Every table has an `id`. "Times" means `created_at` and `updated_at`.
 | `audit_events` | `organization_id`, `actor_id`, `actor_type`, `action`, `resource_type`, `resource_id`, `resource_label`, `project_id`, `environment_id`, `request_id`, `reason`, `before` and `after` JSONB, `created_at` | Append-only. A person's event always names the person. |
 | `outbox_events` | `event_type`, `aggregate_id`, `payload` JSONB, `dedupe_key`, `attempts`, `available_at`, `processed_at`, `last_error`, times | Dedupe key unique |
 | `evaluation_buckets` | `flag_config_id`, `bucket_start`, `variant_key`, `reason`, `count`, `error_count`, `latency_sum_ms` | One row per combination and hour. Never negative, never more errors than evaluations. |
-| `metric_receipts` | `environment_id`, `event_id`, `expires_at` | Event id unique in the environment |
+| `outcome_buckets` | `flag_config_id`, `bucket_start`, `variant_key`, `ok_count`, `error_count` | One row per variation and minute. Never negative. |
+| `metric_receipts` | `environment_id`, `event_id`, `expires_at` | Id unique in the environment. Holds the ids of events and of result reports. |
 
 The `solid_queue_*`, `solid_cache_*` and `solid_cable_*` tables belong to Rails' job, cache and live update libraries.
 
@@ -76,6 +77,7 @@ erDiagram
   ROLLOUT_PLANS ||--|{ ROLLOUT_STEPS : contains
   FLAG_VERSIONS |o--o{ ROLLOUT_STEPS : "result of"
   FLAG_CONFIGS ||--o{ EVALUATION_BUCKETS : counts
+  FLAG_CONFIGS ||--o{ OUTCOME_BUCKETS : "worked or failed"
 
   FLAG_CONFIGS {
     bigint project_id FK
@@ -101,6 +103,23 @@ erDiagram
     varchar state
     bigint requester_id FK
     bigint reviewer_id FK
+  }
+  ROLLOUT_PLANS {
+    bigint flag_config_id FK
+    bigint expected_version_id FK
+    varchar target_variation
+    varchar state
+    varchar brake_action
+    integer brake_max_increase
+    integer brake_min_outcomes
+    jsonb brake_evidence
+  }
+  OUTCOME_BUCKETS {
+    bigint flag_config_id FK
+    timestamp bucket_start
+    varchar variant_key
+    bigint ok_count
+    bigint error_count
   }
   ROLLOUT_STEPS {
     bigint rollout_plan_id FK
@@ -181,7 +200,7 @@ Change requests and rollout plans lock the configuration first and themselves se
 
 The outbox is read with `FOR UPDATE SKIP LOCKED`, so several workers share it without waiting for each other.
 
-Counters are written with one `INSERT ... ON CONFLICT DO UPDATE` per request, with rows in a fixed order to rule out deadlocks. That transaction, and the one for throttling counters, sets `synchronous_commit` to `off`: the answer doesn't wait for the disk. If the database server crashes, the last moments of counting can be missing. Every other write is fully durable.
+Counters are written with one `INSERT ... ON CONFLICT DO UPDATE` per request, with rows in a fixed order to rule out deadlocks. Results of a report share a transaction with its receipt, so a report counts completely or not at all. The transaction for evaluation counts, and the one for throttling counters, sets `synchronous_commit` to `off`: the answer doesn't wait for the disk. If the database server crashes, the last moments of counting can be missing. Every other write is fully durable.
 
 ## Indexes for frequent questions
 
@@ -191,6 +210,7 @@ Counters are written with one `INSERT ... ON CONFLICT DO UPDATE` per request, wi
 | `rollout_steps (state, scheduled_at)` | Due steps |
 | `outbox_events (available_at, id) WHERE processed_at IS NULL` | Undelivered events |
 | `evaluation_buckets (flag_config_id, bucket_start, variant_key, reason)` | Counting and charts |
+| `outcome_buckets (flag_config_id, bucket_start, variant_key)` | Counting results and comparing them |
 | `api_keys (public_prefix)` | Finding a key |
 | `feature_flags` GIN on `tags` | Filtering by tag |
 
@@ -201,6 +221,7 @@ Every foreign key has an index as well.
 | Data | Kept for | Removed by |
 | --- | --- | --- |
 | Evaluation counters | 90 days, adjustable from 7 to 3,650 | Daily job |
+| Results per minute | 30 days | Daily job |
 | Telemetry receipts | 24 hours | Daily job |
 | Delivered outbox events | 14 days | Daily job |
 | Versions and segment versions | Always | Nothing |
@@ -215,4 +236,5 @@ A purge is the only way the application deletes audit events. It needs an owner,
 | `metric_receipts` are unique per environment instead of globally | One customer's event ids can't block another's |
 | `environments.kind` next to `production` | Staging and development have different permissions |
 | Reviewer columns on `rollout_plans` | A production plan is approved as a whole |
+| Brake columns on `rollout_plans`, and `outcome_buckets` | Added after the plan, for the automatic brake |
 | Label, reason, project and environment on `audit_events` | Events stay readable and filterable after their subject changes |

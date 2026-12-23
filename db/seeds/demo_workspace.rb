@@ -3,7 +3,8 @@ require "active_support/testing/time_helpers"
 # Builds the demo workspace through the application's own services, so every
 # record is one that a person could have produced. The clock is moved back to
 # give the history some depth. Evaluation counts are generated from a fixed
-# random seed and the dashboard labels them as simulated.
+# random seed, results from fixed failure rates, and the dashboard labels both as
+# simulated.
 class DemoWorkspace
   include ActiveSupport::Testing::TimeHelpers
 
@@ -25,6 +26,8 @@ class DemoWorkspace
       build_mobile_api
       create_api_keys
       record_traffic
+      # Nobody has to hear about a rollout that stopped before this workspace existed.
+      OutboxEvent.where(event_type: "rollout_plan.stopped").update_all(processed_at: @now)
     end
     Outbox.drain(limit: 500)
     puts "Demo workspace ready. Sign in as #{email('aisyah')} or any other demo account; the README lists them."
@@ -79,11 +82,12 @@ class DemoWorkspace
       end
     end
     at(5.days) do
-      plan = roll_out(checkout, "on", [ [ 10, nil ], [ 50, @now + 2.days ], [ 100, nil ] ], "Payments has tested it with real cards. Support knows what to look for.")
+      plan = roll_out(checkout, "on", [ [ 10, nil ], [ 50, @now + 2.days ], [ 100, nil ] ], "Payments has tested it with real cards. Support knows what to look for.", brake: "hold")
       Releases::RolloutWorkflow.new(plan, member(:release_manager)).approve!
       travel 3.hours
       Releases::RolloutWorkflow.new(plan.reload, member(:release_manager)).advance!(step_id: plan.next_step.id)
     end
+    report_results(config(checkout, :production), from: @now - 5.days + 3.hours, to: @now, per_hour: 400, share: 0.1, failures: { "on" => 0.011, "off" => 0.012 })
 
     button = at(33.days) do
       flag("checkout-button", "Checkout button", type: "string", tags: %w[checkout experiment], description: "Which button people see on the cart page.",
@@ -133,6 +137,27 @@ class DemoWorkspace
     at(41.days) { flag("gift-notes", "Gift notes", description: "Let people add a note to an order.") }
     panel = at(4.days) { flag("recommendations", "Recommendations", tags: %w[search experiment], description: "Related products under the cart.") }
     at(3.days) { edit(panel, :development, :developer, "First version") { |snapshot| on(snapshot) } }
+
+    at(2.days) do
+      edit(panel, :staging, :developer, "Ready to try with test customers") { |snapshot| snapshot.merge("enabled" => true) }
+      plan = roll_out(panel, "on", [ [ 50, nil ], [ 100, nil ] ], "See how the automatic brake behaves. examples/checkout/brake.rb breaks this on purpose.",
+        environment: :staging, brake: "revert", min_outcomes: 50)
+      Releases::RolloutWorkflow.new(plan.reload, member(:qa)).advance!(step_id: plan.next_step.id)
+    end
+
+    autofill = at(17.days) { flag("address-autofill", "Address autofill", tags: %w[checkout delivery], description: "Suggests addresses while the customer types.") }
+    at(16.days) { edit(autofill, :staging, :qa, "Works with the test addresses") { |snapshot| on(snapshot) } }
+    at(8.days) { release(autofill, "Switch it on for nobody yet, so that a rollout can start.") { |snapshot| snapshot.merge("enabled" => true) } }
+    plan = at(7.hours) do
+      plan = roll_out(autofill, "on", [ [ 10, nil ], [ 50, @now + 1.day ], [ 100, @now + 3.days ] ], "Fewer typing mistakes in addresses.", brake: "hold")
+      Releases::RolloutWorkflow.new(plan, member(:release_manager)).approve!
+      travel 30.minutes
+      Releases::RolloutWorkflow.new(plan.reload, member(:release_manager)).advance!(step_id: plan.next_step.id)
+    end
+    # The address service fails for a while, and only the new code depends on it.
+    report_results(plan.flag_config, from: @now - 6.5.hours, to: @now - 2.hours, per_hour: 300, share: 0.1, failures: { "on" => 0.01, "off" => 0.012 })
+    report_results(plan.flag_config, from: @now - 2.hours, to: @now - 90.minutes, per_hour: 2_400, share: 0.1, failures: { "on" => 0.18, "off" => 0.012 })
+    at(91.minutes) { Releases::RolloutWorkflow.new(plan.reload).check_brake! }
 
     finished = at(43.days) { flag("new-product-page", "New product page", description: "Everyone has it. The old page is gone.") }
     at(10.days) { Flags::Lifecycle.new(finished, member(:developer)).archive!(confirmation: finished.key) }
@@ -188,9 +213,10 @@ class DemoWorkspace
     workflow.apply!
   end
 
-  def roll_out(flag, variation, steps, reason)
-    target = config(flag, :production)
-    Releases::RolloutWorkflow.create!(config: target, membership: member(:developer), base_version_id: target.current_version_id, variation: variation, reason: reason,
+  def roll_out(flag, variation, steps, reason, environment: :production, brake: nil, min_outcomes: 100)
+    target = config(flag, environment)
+    settings = Releases::Brake::Settings.new(action: brake, max_increase: 200, min_outcomes: min_outcomes) if brake
+    Releases::RolloutWorkflow.create!(config: target, membership: member(:developer), base_version_id: target.current_version_id, variation: variation, reason: reason, brake: settings,
       steps: steps.map { |percent, time| Releases::RolloutWorkflow::StepInput.new(basis_points: percent * 100, scheduled_at: time) })
   end
 
@@ -222,7 +248,7 @@ class DemoWorkspace
   def record_traffic
     random = Random.new(20_261)
     volume = { "production" => 420, "staging" => 9 }
-    popularity = { "new-checkout" => 1.0, "checkout-button" => 1.3, "express-shipping" => 0.7, "free-shipping-from" => 1.1, "holiday-banner" => 1.6, "search-ranking" => 0.9,
+    popularity = { "new-checkout" => 1.0, "checkout-button" => 1.3, "express-shipping" => 0.7, "free-shipping-from" => 1.1, "holiday-banner" => 1.6, "search-ranking" => 0.9, "address-autofill" => 0.7,
       "saved-carts" => 0.6, "maintenance-mode" => 1.8, "legacy-coupons" => 0.15, "sync-batch-size" => 1.2, "push-digest" => 0.4 }
     hours = (0...(30 * 24)).map { |ago| (@now - ago.hours).utc.beginning_of_hour }
     configs = FlagConfig.joins(:environment, :feature_flag).includes(:environment, :flag_versions, :feature_flag)
@@ -237,6 +263,20 @@ class DemoWorkspace
       end
       rows.each_slice(500) { |slice| EvaluationBucket.increment!(slice) }
     end
+  end
+
+  # What an app would have reported, in blocks of ten minutes. Failures are spread
+  # evenly, so the brake sees the rates given here and no lucky or unlucky streaks.
+  def report_results(config, from:, to:, per_hour:, share:, failures:)
+    slots = ((to - from) / 10.minutes).floor
+    rows = failures.flat_map do |variation, rate|
+      results = per_hour / 6.0 * (variation == "on" ? share : 1 - share)
+      totals = [ 1, rate ].map { |factor| Array.new(slots + 1) { |index| (index * results * factor).floor }.each_cons(2).map { |a, b| b - a } }
+      totals.transpose.each_with_index.map do |(count, errors), index|
+        { flag_config_id: config.id, bucket_start: (from + (index * 10.minutes)).utc.beginning_of_minute, variant_key: variation, ok_count: count - errors, error_count: errors }
+      end
+    end
+    rows.each_slice(500) { |slice| OutcomeBucket.increment!(slice) }
   end
 
   # Quiet at night and busy in the evening, Malaysian time.

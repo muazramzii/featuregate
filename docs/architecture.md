@@ -24,9 +24,9 @@ flowchart TB
   subgraph domain[Services]
     workspaces[Workspaces: people, projects, segments, keys]
     flags[Flags: create, edit, kill switch, rollback]
-    releases[Releases: change requests, rollouts]
+    releases[Releases: change requests, rollouts, brake]
     evaluation[Evaluation: context, evaluator, bucketer]
-    analytics[Analytics: summaries, telemetry]
+    analytics[Analytics: summaries, telemetry, results]
   end
   subgraph shared[Shared]
     snapshots[Snapshots: validate, compare, describe, checksum]
@@ -51,11 +51,11 @@ flowchart TB
 | Folder | Responsibility |
 | --- | --- |
 | `app/services/flags` | Everything that changes a flag. `ConfigWriter` is the only code that changes what a flag serves. |
-| `app/services/releases` | State machines for change requests and rollout plans |
+| `app/services/releases` | State machines for change requests and rollout plans, and the rule of the automatic brake |
 | `app/services/evaluation` | Context parsing, the pure evaluator, stable bucketing, counters |
 | `app/services/snapshots` | Validation, readable descriptions, differences and checksums of configurations |
 | `app/services/workspaces` | Organizations, members, projects, segments and API keys |
-| `app/services/analytics` | Reading counters, accepting telemetry |
+| `app/services/analytics` | Reading counters, accepting telemetry and results |
 | `app/policies` | Who may do what, on top of the table in `app/models/permissions.rb` |
 | `app/controllers/api/v1` | The JSON API, without cookies or sessions |
 
@@ -99,6 +99,12 @@ sequenceDiagram
 
 The order of locks is always configuration first, then the request or plan. Two people pressing buttons at the same time wait for each other instead of deadlocking.
 
+## How the brake decides
+
+`Releases::Brake` only reads: it adds up the counters of the two variations and answers "worse", "clear" or "waiting". `Releases::RolloutWorkflow` acts on the answer. It asks under the lock of the configuration, for each scheduled check and again before each step, so a step can't slip through between a check and a stop. Several workers checking the same plan stop it once.
+
+Stopping writes the plan, the audit event and the outbox event in one transaction. If the plan says to put everyone back, the new version comes from `Flags::ConfigWriter` like every other change. The numbers that led to the stop are stored with the plan, so they can still be read after the counters are gone. Emails and page updates follow through the outbox.
+
 ## Live updates and caching
 
 - **Evaluations aren't cached on the server.** The authoritative version is read for each request, so a kill switch counts from the next request on.
@@ -114,7 +120,8 @@ Work that follows a change is written to `outbox_events` in the same transaction
 
 | Job | When | What |
 | --- | --- | --- |
-| `RolloutScheduleJob` | Every 30 seconds | Finds due rollout steps and runs each in its own job |
+| `RolloutScheduleJob` | Every 30 seconds | Finds due rollout steps and running rollouts with a brake, and hands each to its own job |
+| `CheckRolloutBrakeJob` | Every 30 seconds per rollout with a brake | Compares the results and stops the rollout if it got worse |
 | `OutboxDispatchJob` | After each change and every minute | Delivers outbox events |
 | `RetentionJob` | Daily at 3:00 UTC | Removes expired counters, receipts and delivered events |
 | Solid Queue cleanup | Hourly | Removes finished jobs |
@@ -128,5 +135,7 @@ A scheduled step starts up to about 30 seconds after its time. Running it twice 
 **Snapshots instead of normalized rules.** A version is one JSON document with everything needed to evaluate it. It can be compared, approved by checksum and restored as a whole. The price is repeated data and that the database can't check references inside the document. The validator does that, under the lock, for every write.
 
 **Reading the current version for every evaluation.** It costs one round trip. It removes the whole question of how long a stale value may live. [testing.md](testing.md) has measurements.
+
+**The application reports results, FeatureGate doesn't collect them.** Reading metrics from a monitoring system would need credentials, a query language and a guess about which numbers belong to which variation. The application knows exactly which variation it served and whether that worked. The price is a line of code at the place that matters, and a brake that is blind to everything else.
 
 **Approval compares versions, not only states.** Any change to a flag closes requests and plans made for the previous version. People sometimes have to submit again, and nobody ever approves something different from what goes live.

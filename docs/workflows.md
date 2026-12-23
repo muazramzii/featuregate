@@ -89,11 +89,17 @@ stateDiagram-v2
   pending_approval --> rejected
   active --> active: step runs
   active --> completed: last step ran
+  active --> paused: the brake holds it
+  paused --> active: a person continues it
+  active --> reverted: the brake puts everyone back
   pending_approval --> cancelled
   active --> cancelled: cancelled, or kill switch
+  paused --> cancelled: cancelled, or kill switch
   pending_approval --> stale: the flag changed
   active --> stale: the flag changed
+  paused --> stale: the flag changed
   completed --> [*]
+  reverted --> [*]
   rejected --> [*]
   cancelled --> [*]
   stale --> [*]
@@ -103,7 +109,53 @@ stateDiagram-v2
 - Each step is a new version of the configuration, so it can be rolled back like any other.
 - Cancelling stops future steps and keeps the percentage that is live.
 - A step runs once, even if its job is delivered several times.
-- Nothing here looks at error rates. FeatureGate doesn't know how your application is doing.
+- The first step has to change something. After a rollout was cancelled at 10%, a new plan starts above 10%.
+- Without a brake, nothing here looks at error rates.
+
+### Automatic brake
+
+A plan can have a brake. The reviewer approves it together with the steps.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Allowed difference | 2 percentage points | How much more often the new variation may fail |
+| Results needed | 100 | Results each variation needs before they are compared |
+| When it stops | Hold the percentage | Or put everyone back to the default from before the rollout, and close the plan |
+
+```mermaid
+flowchart TD
+  app[Your application records ok or failed] --> sdk[SDK sends totals every 10 seconds]
+  sdk --> counts[Counts per flag, variation and minute]
+  counts --> check{Every 30 seconds, and before each step: clearly worse?}
+  check -- too few results --> wait[Scheduled steps wait]
+  check -- no --> go[Steps run as planned]
+  check -- yes --> act{What does the plan say?}
+  act -- hold --> paused[Percentage stays, no further step, email]
+  act -- put back --> reverted[New version with the earlier default, email]
+  paused --> person{A person decides}
+  person -- continue, with a reason --> counts
+  person -- cancel or kill switch --> done[Plan closed]
+```
+
+**What is compared.** The variation being rolled out against the one it replaces. Counting starts at the first full minute after a step, and again after someone continues the rollout. All results since then are compared, and the last 30 minutes on their own as well, so a failure that starts late in a long step isn't hidden by the good results before it.
+
+**When it stops.** All three have to be true:
+
+1. Both variations have the results the plan asks for.
+2. The new variation's failure rate is higher by more than the allowed difference.
+3. The rates are at least 5 standard errors apart, in a two-proportion test with a continuity correction. Checks repeat all day, and this keeps chance from stopping a healthy rollout. [testing.md](testing.md#how-well-the-brake-works) has the numbers behind it.
+
+**What it doesn't do**
+
+- It doesn't look at your application. It compares what the application says about itself, and nothing else.
+- Scheduled steps wait while there are too few results, and later steps move back by the same time. A person can still run a step early. That is refused only if the brake finds a problem at that moment.
+- The first step has no results yet, so it runs without a check. Start small.
+- It stops watching when the last step has run. Let a rollout stay at a large percentage for a while before it reaches 100%.
+- At 100%, or with a rule that serves everyone, nobody gets the old variation and there is nothing to compare.
+- People matched by a rule count too if they get one of the two variations. The brake doesn't change rules.
+- "Put everyone back" restores the default from before the rollout without a second person, because the reviewer approved that with the plan.
+
+Continuing and cancelling need the permission to run production steps. Continuing also needs a reason, which goes to the audit log.
 
 ## Kill switch
 
@@ -145,3 +197,7 @@ Requiring "off in production" first keeps archiving from becoming a way around r
 The API counts its own evaluations. `POST /api/v1/events` is for evaluations it couldn't see, such as those answered from an SDK's last-known cache. Each event has an id. Repeating it within 24 hours isn't counted again, so sending a batch twice is safe. Unknown flags, unknown variations and events older than a day are rejected one by one without failing the batch.
 
 Counters hold the flag, variation, reason, count, errors and time per hour. They never hold a targeting key or an attribute.
+
+## Results
+
+`POST /api/v1/outcomes` takes totals of what worked and what failed per variation. The SDKs send them when the application calls `record`. Each report has an id, and the API counts a repeated report once within 24 hours. Results belong to the minute in which they arrive, so an SDK gives up on a report after a minute instead of delivering old failures to a later step.

@@ -39,12 +39,13 @@ From 23 December 2026, on a Windows 11 laptop with Docker Desktop.
 
 | Check | Result |
 | --- | --- |
-| `bin/test` | 227 examples, 0 failures, about 2.5 minutes with 7 processes |
-| `rubocop` | 204 files, no offenses |
+| `bin/test` | 268 examples, 0 failures, about 3 minutes with 7 processes |
+| `rubocop` | 218 files, no offenses |
 | `brakeman` | 0 warnings, 0 errors |
 | `bundler-audit`, `importmap audit`, `npm audit` | No known vulnerable packages on that day |
-| Ruby SDK | 28 tests and 5 integration tests, 0 failures |
-| TypeScript SDK | 30 tests including 4 integration tests, 0 failures |
+| Ruby SDK | 37 tests and 5 integration tests, 0 failures |
+| TypeScript SDK | 39 tests including 4 integration tests, 0 failures |
+| `examples/checkout/brake.rb` | The brake stopped a feature failing 20% of the time after 51 seconds |
 | `script/smoke_test` | 19 checks passed |
 
 The same checks run in GitHub Actions on each push, see `.github/workflows/ci.yml`. CI uses throwaway credentials only.
@@ -53,18 +54,50 @@ The same checks run in GitHub Actions on each push, see `.github/workflows/ci.ym
 
 | Folder | Covers |
 | --- | --- |
-| `spec/services` | Every operator, missing attributes, rule order, fixed hash vectors, 0% and 100%, stable cohorts, invalid weights, pinned segments, release state machines, workspace rules |
+| `spec/services` | Every operator, missing attributes, rule order, fixed hash vectors, 0% and 100%, stable cohorts, invalid weights, pinned segments, release state machines, the rule of the brake and what it does, workspace rules |
 | `spec/database` | Unique rules, composite foreign keys, append-only history, frozen proposals, refused self-approval, all written past the models with SQL |
-| `spec/concurrency` | Real parallel connections: competing edits, two people applying, duplicate job delivery, kill switch against rollout step, two owners demoting each other, counters, outbox |
+| `spec/concurrency` | Real parallel connections: competing edits, two people applying, duplicate job delivery, kill switch against rollout step, brake against rollout step, two owners demoting each other, counters, outbox |
 | `spec/policies` | Every role against every action |
 | `spec/requests` | Sign-in, permissions, tenant isolation for every route, CSRF, script injection, secrets in pages and logs, the API and its throttling, every page of the demo workspace for all six roles |
 | `spec/requests/api/openapi_spec.rb` | Real API answers checked against `docs/api/openapi.yaml` |
 | `spec/jobs` | Retries, late and repeated jobs, recovery of the outbox |
-| `spec/system` | Real Chromium: sign-up to first flag, invitation, typed variations, targeting editor, approval by a second person, rollout, kill switch, rollback, live updates, keyboard use, both themes with measured contrast, phone layout |
+| `spec/system` | Real Chromium: sign-up to first flag, invitation, typed variations, targeting editor, approval by a second person, rollout, a stop by the brake on an open page, kill switch, rollback, live updates, keyboard use, both themes with measured contrast, phone layout |
 
 The bucketing vectors in `spec/fixtures/bucketing_vectors.json` come from a separate JavaScript implementation (`script/generate_bucketing_vectors.mjs`). If the Ruby code ever hashed differently, customers would silently switch groups, and this is the test that would notice.
 
-Both SDKs run `sdk/contract/cases.json`, 15 cases of answers, errors, timeouts and malformed bodies with the result each SDK has to return.
+Both SDKs run `sdk/contract/cases.json`, 15 cases of answers, errors, timeouts and malformed bodies with the result each SDK has to return, and one example of a report.
+
+CI also runs `examples/checkout/brake.rb` against a real server and worker, so the whole way from an application's results to a stopped rollout is tested on each push.
+
+## How well the brake works
+
+A brake can be wrong in two ways: it stops a healthy rollout by accident, or it notices a broken one late. `script/brake_simulation.rb` measures both with the real rule and made-up traffic:
+
+```sh
+docker compose exec web bin/rails runner script/brake_simulation.rb
+```
+
+Results from 23 December 2026 with the default settings (2 percentage points, 100 results) and 203 simulated rollouts per row. "10 + 90" means that 10 customers with the new variation and 90 with the old one report a result every 30 seconds.
+
+**Healthy rollouts.** Both variations fail equally often, 1%, 5% or 20% of the time, during a step of 24 hours. In the 12 combinations with the traffic below and with 100 + 900, the brake stopped between 0 and 1.0% of the rollouts by accident. The highest share was 2 of 203, with 2 + 18 results and 1% failures.
+
+**Broken rollouts.** The old variation fails 1% of the time.
+
+| New variation fails | Results per 30 seconds | Stopped within 2 hours | Half of them within | 95% of them within |
+| --- | --- | --- | --- | --- |
+| 20% | 50 + 50 | 100% | 1.5 min | 2 min |
+| 20% | 10 + 90 | 100% | 5.5 min | 6 min |
+| 20% | 2 + 18 | 100% | 25.5 min | 29.5 min |
+| 10% | 50 + 50 | 100% | 3.5 min | 5.5 min |
+| 10% | 10 + 90 | 100% | 5.5 min | 8.5 min |
+| 10% | 2 + 18 | 100% | 26.5 min | 38 min |
+| 5% | 50 + 50 | 100% | 9.5 min | 15.5 min |
+| 5% | 10 + 90 | 100% | 11 min | 30.5 min |
+| 5% | 2 + 18 | 90% | 54 min | 103.5 min |
+
+**What this means.** With little traffic, most of the time goes into collecting 100 results. A plan can ask for fewer, down to 20. The first version of the rule asked for 3 standard errors, the usual choice for a single comparison. With thousands of comparisons a day, that stopped far too many healthy rollouts, so the rule asks for 5.
+
+**What it leaves out.** Simulated customers fail independently of each other and at a steady rate. Real failures come in bursts, and some customers retry. An outage of a shared service usually hits both variations, and then the brake rightly stays quiet.
 
 ## Benchmark
 
