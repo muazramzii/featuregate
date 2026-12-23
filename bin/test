@@ -1,0 +1,22 @@
+#!/bin/bash -e
+# Runs the RSpec suite in parallel, one database per process.
+#
+#   bin/test                 everything
+#   bin/test spec/requests   one directory or file
+#   TEST_PROCESSES=4 bin/test
+export RAILS_ENV=test
+export PARALLEL_TEST_PROCESSORS="${TEST_PROCESSES:-8}"
+
+cd "$(dirname "$0")/.."
+
+# Reload the schema only when it changed since the last run.
+stamp="tmp/parallel-schema-${PGHOST:-local}-${PARALLEL_TEST_PROCESSORS}"
+digest="$(sha256sum db/structure.sql | cut -d' ' -f1)"
+if [ "$(cat "$stamp" 2>/dev/null)" != "$digest" ]; then
+  bundle exec rake parallel:create parallel:load_schema >tmp/parallel-setup.log 2>&1 || { cat tmp/parallel-setup.log; exit 1; }
+  echo "$digest" > "$stamp"
+fi
+
+# Balance the shards by how long each file took last time.
+if [ -s tmp/parallel_runtime_rspec.log ]; then balance=(--group-by runtime --allowed-missing 100); fi
+exec bundle exec parallel_rspec "${balance[@]}" -o "--format progress --format ParallelTests::RSpec::RuntimeLogger --out tmp/parallel_runtime_rspec.log" "${@:-spec}"

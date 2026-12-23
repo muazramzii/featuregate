@@ -1,0 +1,13 @@
+default: &default
+  adapter: solid_cable
+  polling_interval: 0.2.seconds
+  message_retention: 1.hour
+
+development:
+  <<: *default
+
+test:
+  adapter: test
+
+production:
+  <<: *default

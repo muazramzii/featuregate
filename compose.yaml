@@ -1,0 +1,59 @@
+# Local development: http://localhost:3000
+name: featuregate
+
+x-app: &app
+  build:
+    context: .
+    target: development
+    args:
+      DEBIAN_MIRROR: ${DEBIAN_MIRROR:-deb.debian.org}
+  image: featuregate:dev
+  environment: &app-environment
+    RAILS_ENV: development
+    PGHOST: db
+    PGUSER: featuregate
+    PGPASSWORD: featuregate-local
+  volumes:
+    - .:/rails
+    - tmp:/rails/tmp
+    - log:/rails/log
+
+services:
+  db:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: featuregate
+      POSTGRES_PASSWORD: featuregate-local
+      POSTGRES_DB: featuregate_development
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U featuregate -d featuregate_development" ]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  web:
+    <<: *app
+    command: bin/docker-dev web
+    ports:
+      - "127.0.0.1:${FEATUREGATE_PORT:-3000}:3000"
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: [ "CMD", "curl", "-fsS", "http://127.0.0.1:3000/health/ready" ]
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 20
+
+  worker:
+    <<: *app
+    command: bin/docker-dev worker
+    depends_on:
+      web: { condition: service_healthy }
+
+volumes:
+  postgres:
+  tmp:
+  log:

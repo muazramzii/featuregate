@@ -1,0 +1,22 @@
+default: &default
+  run_due_rollout_steps:
+    class: RolloutScheduleJob
+    queue: critical
+    schedule: every 30 seconds
+  sweep_outbox:
+    class: OutboxDispatchJob
+    queue: critical
+    schedule: every minute
+  prune_operational_data:
+    class: RetentionJob
+    queue: default
+    schedule: every day at 3am
+  clear_finished_jobs:
+    command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
+    schedule: every hour at minute 12
+
+development:
+  <<: *default
+
+production:
+  <<: *default

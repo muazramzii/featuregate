@@ -1,0 +1,22 @@
+# Connection details come from the standard libpq variables (PGHOST, PGPORT,
+# PGUSER, PGPASSWORD) in development and test, and from DATABASE_URL in
+# production.
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  max_connections: <%= ENV.fetch("DB_POOL") { [ ENV.fetch("RAILS_MAX_THREADS", 5).to_i, 5 ].max + 2 } %>
+  connect_timeout: 5
+
+development:
+  <<: *default
+  database: featuregate_development
+
+test:
+  <<: *default
+  database: featuregate_test<%= ENV["TEST_ENV_NUMBER"] %>
+
+production:
+  <<: *default
+  url: <%= ENV["DATABASE_URL"] %>
+  variables:
+    statement_timeout: 15000

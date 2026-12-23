@@ -1,0 +1,48 @@
+# Dependencies and bundler state
+/.bundle
+/vendor/bundle
+node_modules/
+
+# Environment files and secrets
+.env*
+!.env.example
+/config/*.key
+/config/credentials/*.key
+
+# Runtime state
+/log/*
+!/log/.keep
+/tmp/*
+!/tmp/.keep
+/storage/*
+!/storage/.keep
+*.pid
+
+# Build and test output
+/public/assets
+/app/assets/builds/*
+!/app/assets/builds/.keep
+/coverage/
+/spec/examples.txt
+sdk/typescript/dist/
+sdk/ruby/pkg/
+sdk/ruby/Gemfile.lock
+*.gem
+*.tgz
+
+# Database dumps
+*.dump
+*.sql.gz
+
+# Local tooling configuration
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.cursor/
+.aider*
+.mcp.json
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
