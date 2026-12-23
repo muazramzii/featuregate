@@ -1,6 +1,6 @@
 module ReleasesHelper
   KIND_LABELS = { "initial" => "Created", "edit" => "Edited", "approved_change" => "Approved change", "rollout_step" => "Rollout step",
-    "kill_switch" => "Kill switch", "rollback" => "Rollback" }.freeze
+    "brake" => "Automatic brake", "kill_switch" => "Kill switch", "rollback" => "Rollback" }.freeze
 
   REASONS = {
     "OFF" => "The flag is off, so its off variation is served.",
@@ -25,7 +25,8 @@ module ReleasesHelper
   def action_label(action)
     area, verb = action.split(".", 2)
     { "flag_config.kill_switch" => "Kill switch used", "flag_config.edit" => "Configuration edited", "flag_config.approved_change" => "Approved change applied",
-      "flag_config.rollout_step" => "Rollout step applied", "flag_config.rollback" => "Configuration rolled back" }
+      "flag_config.rollout_step" => "Rollout step applied", "flag_config.brake" => "Configuration put back by the brake",
+      "rollout_plan.paused" => "Rollout plan stopped by the brake", "rollout_plan.reverted" => "Rollout plan put back by the brake", "flag_config.rollback" => "Configuration rolled back" }
       .fetch(action) { "#{area.humanize} #{verb.to_s.humanize.downcase}" }.sub("Api key", "API key")
   end
 
@@ -34,9 +35,27 @@ module ReleasesHelper
   end
 
   # The share of the variation being rolled out in one step.
-  def step_percent(step) = Snapshots::Weights.percent(step.weights.values.first)
+  def step_percent(step) = Snapshots::Weights.percent(step.weights.fetch(step.rollout_plan.target_variation))
 
-  def rollout_variation(plan) = plan.rollout_steps.first.weights.keys.first
+  def brake_badge(plan, reading)
+    return state_badge(plan.state) if plan.paused? || plan.reverted?
+    return badge("Finished", icon_name: :check) unless plan.open?
+    return badge("Starts with the first step", icon_name: :clock) if reading.nil?
+
+    case reading.status
+    when :waiting then badge("Collecting results", icon_name: :clock)
+    when :clear then badge("No problem seen", tone: "good", icon_name: :check)
+    when :worse then badge("Stopping", tone: "bad", icon_name: :stop)
+    end
+  end
+
+  def brake_rule(plan)
+    target, rest = [ plan.target_variation, plan.resting_variation ].map { |key| tag.code(key) }
+    points = Snapshots::Weights.percent(plan.brake_max_increase)
+    safe_join([ "Stops when ", target, " fails more than #{points} percentage #{'point'.pluralize(points.to_f)} more often than ", rest,
+      ", once each has #{number_with_delimiter(plan.brake_min_outcomes)} results and chance can't explain the difference. Then it ",
+      (plan.brake_action == "revert" ? "puts everyone back to what they had before the rollout." : "holds the percentage until someone decides.") ])
+  end
 
   def snippet(language, flag)
     fallback = { "boolean" => "false", "string" => "\"control\"", "number" => "0", "json" => "{}" }.fetch(flag.value_type)

@@ -4,12 +4,16 @@ class RolloutPlansController < ReleaseRecordController
 
   Row = Data.define(:percent, :time)
   DEFAULT_ROWS = %w[10 50 100].map { |percent| Row.new(percent: percent, time: "") }.freeze
+  # The brake fields as they were typed.
+  BrakeForm = Data.define(:enabled, :max_increase, :min_outcomes, :action)
 
   def new
     authorize @config, :plan_rollout?
     @rows = DEFAULT_ROWS
     @variation = @config.snapshot["variations"].first["key"]
     @base_version_id = @config.current_version_id
+    # Useless without results from the app, so it is on only where there are some.
+    @brake = BrakeForm.new(enabled: reports_results?, max_increase: "2", min_outcomes: "100", action: "hold")
   end
 
   def create
@@ -18,8 +22,9 @@ class RolloutPlansController < ReleaseRecordController
     @variation = params[:variation].to_s
     @reason = params[:reason].to_s
     @base_version_id = params[:base_version_id].to_i
+    @brake = submitted_brake
     plan = Releases::RolloutWorkflow.create!(config: @config, membership: current_membership, base_version_id: @base_version_id,
-      variation: @variation, steps: @rows.map { |row| step_input(row) }, reason: @reason)
+      variation: @variation, steps: @rows.map { |row| step_input(row) }, reason: @reason, brake: brake_settings)
     redirect_to rollout_plan_path(plan), notice: plan.active? ? "Rollout started. Steps run at their scheduled time, or when you run them." : "Rollout submitted for review. Someone else has to approve it."
   rescue DomainError::Invalid => error
     show_problems(error.messages)
@@ -30,6 +35,7 @@ class RolloutPlansController < ReleaseRecordController
   def show
     authorize @plan
     @config = @plan.flag_config
+    @reading = @plan.brake_reading
     @events = current_organization.audit_events.where(resource_type: "RolloutPlan", resource_id: @plan.id).includes(:actor).order(:created_at, :id)
   end
 
@@ -55,14 +61,38 @@ class RolloutPlansController < ReleaseRecordController
     authorize @plan
     workflow.advance!(step_id: params[:step_id].to_i)
     @plan.reload
-    if @plan.stale?
+    if @plan.paused? || @plan.reverted?
+      redirect_to rollout_plan_path(@plan), alert: "The step did not run. The brake stopped the rollout instead: #{@plan.stop_reason}."
+    elsif @plan.stale?
       redirect_to rollout_plan_path(@plan), alert: "The step did not run because the flag changed outside this plan. The plan is closed."
     else
       done @plan.completed? ? "Final step applied. The rollout is complete." : "Step applied."
     end
   end
 
+  def resume
+    authorize @plan
+    workflow.resume!(reason: params[:reason].to_s)
+    done "The rollout continues. The brake counts results from now on."
+  end
+
   private
+
+  def reports_results? = @config.outcome_buckets.exists?(bucket_start: 7.days.ago..)
+
+  helper_method :reports_results?
+
+  def submitted_brake
+    fields = params.permit(brake: BrakeForm.members)[:brake].to_h
+    BrakeForm.new(enabled: fields["enabled"] == "true", **%i[max_increase min_outcomes action].index_with { |name| fields[name.to_s].to_s })
+  end
+
+  def brake_settings
+    return unless @brake.enabled
+
+    Releases::Brake::Settings.new(action: @brake.action, max_increase: Snapshots::Weights.basis_points(@brake.max_increase),
+      min_outcomes: Integer(@brake.min_outcomes, 10, exception: false))
+  end
 
   def load_plan
     @plan = find_in_environment(RolloutPlan)

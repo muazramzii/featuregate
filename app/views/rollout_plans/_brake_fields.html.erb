@@ -1,0 +1,22 @@
+<%# Fields for the automatic brake. The rest of the form works without them. %>
+<fieldset data-controller="reveal" class="grid gap-3">
+  <legend class="label">Automatic brake</legend>
+  <label class="flex gap-2"><%= check_box_tag "brake[enabled]", "true", @brake.enabled, id: "brake_enabled", class: "check", data: { reveal_target: "source", action: "reveal#update" }, "aria-describedby": "brake_hint" %><span>Stop this rollout if the new variation fails more often</span></label>
+  <p class="hint" id="brake_hint">Your app reports whether the code behind each variation worked, and FeatureGate compares the two. <%= link_to "How to report results", docs_page_path(page: "sdks", anchor: "results"), class: "link" %></p>
+  <div data-reveal-target="panel" data-when="true" class="grid gap-4 border-t border-line pt-4">
+    <% unless reports_results? %><div class="notice notice-warn"><%= icon :alert %><p>Your app hasn't reported results for this flag in <%= current_environment.name %> yet. With the brake on, scheduled steps after the first one wait until it does.</p></div><% end %>
+    <div class="flex flex-wrap gap-4">
+      <div><%= label_tag "brake_max_increase", "Allowed difference (percentage points)", class: "label" %><%= number_field_tag "brake[max_increase]", @brake.max_increase, id: "brake_max_increase", min: 0.01, max: 50, step: 0.01, required: true, class: "input w-28!", "aria-describedby": "brake_increase_hint" %><p class="hint mt-1" id="brake_increase_hint">With 2, a rise from 1% to 3% is still allowed.</p></div>
+      <div><%= label_tag "brake_min_outcomes", "Results needed from each variation", class: "label" %><%= number_field_tag "brake[min_outcomes]", @brake.min_outcomes, id: "brake_min_outcomes", min: 20, max: 100_000, step: 1, required: true, class: "input w-28!", "aria-describedby": "brake_outcomes_hint" %><p class="hint mt-1" id="brake_outcomes_hint">Counted again after every step.</p></div>
+    </div>
+    <fieldset>
+      <legend class="label">When it stops the rollout</legend>
+      <div class="grid gap-2">
+        <% { "hold" => [ "Hold the percentage", "Nobody new gets the variation. A person decides what happens next." ],
+             "revert" => [ "Put everyone back", "The default from before the rollout is served again, and the plan is closed." ] }.each do |value, (title, text)| %>
+          <label class="flex gap-2"><%= radio_button_tag "brake[action]", value, @brake.action == value, id: "brake_action_#{value}", class: "check", required: true %><span><span class="font-medium"><%= title %></span><span class="block text-ink-2"><%= text %></span></span></label>
+        <% end %>
+      </div>
+    </fieldset>
+  </div>
+</fieldset>

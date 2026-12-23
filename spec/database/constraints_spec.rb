@@ -79,4 +79,28 @@ RSpec.describe "Database constraints" do
     refused(ActiveRecord::InvalidForeignKey) { sql("DELETE FROM feature_flags WHERE id = ?", flag.id) }
     refused(ActiveRecord::InvalidForeignKey) { sql("DELETE FROM organizations WHERE id = ?", workspace.organization.id) }
   end
+
+  it "accepts a brake only when it is complete and within its limits" do
+    workspace.configure(config, enabled: true)
+    plan = rollout_with_brake(config, [ 10 ], [ 50 ], run: 0)
+    refused(ActiveRecord::CheckViolation, /brake_complete/) { sql("UPDATE rollout_plans SET brake_action = NULL") }
+    refused(ActiveRecord::CheckViolation, /brake_limits/) { sql("UPDATE rollout_plans SET brake_action = 'explode'") }
+    refused(ActiveRecord::CheckViolation, /brake_limits/) { sql("UPDATE rollout_plans SET brake_max_increase = 0") }
+    refused(ActiveRecord::CheckViolation, /brake_limits/) { sql("UPDATE rollout_plans SET brake_min_outcomes = 19") }
+    refused(ActiveRecord::CheckViolation, /paused_by_brake/) { sql("UPDATE rollout_plans SET state = 'paused'") }
+    refused(ActiveRecord::NotNullViolation) { sql("UPDATE rollout_plans SET target_variation = NULL") }
+
+    sql("UPDATE rollout_plans SET state = 'paused', paused_at = now()")
+    refused(ActiveRecord::RecordNotUnique, /one_open_per_config/) do
+      sql("INSERT INTO rollout_plans (flag_config_id, expected_version_id, created_by_id, state, reason, target_variation, created_at, updated_at) VALUES (?, ?, ?, 'active', 'r', 'on', now(), now())",
+        config.id, plan.expected_version_id, workspace.user("owner").id)
+    end
+  end
+
+  it "keeps one counter per variation and minute, and never a negative one" do
+    insert = "INSERT INTO outcome_buckets (flag_config_id, bucket_start, variant_key, ok_count, error_count) VALUES (?, '2026-01-01', 'on', ?, 0)"
+    sql(insert, config.id, 1)
+    refused(ActiveRecord::RecordNotUnique) { sql(insert, config.id, 1) }
+    refused(ActiveRecord::CheckViolation, /non_negative/) { sql("UPDATE outcome_buckets SET error_count = -1") }
+  end
 end

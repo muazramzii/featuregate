@@ -9,19 +9,27 @@ module Analytics
     REASONS = %w[OFF TARGET_MATCH SEGMENT_MATCH ROLLOUT DEFAULT ERROR].freeze
     Outcome = Data.define(:accepted, :duplicates, :rejected)
 
+    # { flag key => [config id, known variation keys] }, this environment only.
+    def self.config_ids(environment, items)
+      keys = items.filter_map { |item| item["flag_key"] if item.is_a?(Hash) && item["flag_key"].is_a?(String) }.uniq
+      FlagConfig.joins(:feature_flag).includes(feature_flag: :flag_variations)
+        .where(environment_id: environment.id, feature_flags: { key: keys })
+        .to_h { |config| [ config.feature_flag.key, [ config.id, config.feature_flag.flag_variations.map(&:key) ] ] }
+    end
+
     def initialize(environment, now: Time.current)
       @environment = environment
       @now = now
     end
 
     def ingest(events)
-      configs = config_ids(events)
+      configs = self.class.config_ids(@environment, events)
       valid, invalid = events.partition { |event| valid?(event, configs) }
       unique = valid.uniq { |event| event["event_id"] }
       fresh = []
 
       EvaluationBucket.transaction do
-        claimed = claim(unique.pluck("event_id"))
+        claimed = MetricReceipt.claim(@environment, unique.pluck("event_id"), now: @now)
         fresh = unique.select { |event| claimed.include?(event["event_id"]) }
         EvaluationBucket.increment!(fresh.map { |event| row(event, configs) })
       end
@@ -29,14 +37,6 @@ module Analytics
     end
 
     private
-
-    # { flag key => [config id, known variation keys] }, this environment only.
-    def config_ids(events)
-      keys = events.filter_map { |event| event["flag_key"] if event.is_a?(Hash) && event["flag_key"].is_a?(String) }.uniq
-      FlagConfig.joins(:feature_flag).includes(feature_flag: :flag_variations)
-        .where(environment_id: @environment.id, feature_flags: { key: keys })
-        .to_h { |config| [ config.feature_flag.key, [ config.id, config.feature_flag.flag_variations.map(&:key) ] ] }
-    end
 
     def valid?(event, configs)
       return false unless event.is_a?(Hash)
@@ -53,13 +53,6 @@ module Analytics
       time if time.between?(@now - MAX_AGE, @now + 5.minutes)
     rescue ArgumentError
       nil
-    end
-
-    def claim(event_ids)
-      return Set.new if event_ids.empty?
-
-      rows = event_ids.sort.map { |id| { environment_id: @environment.id, event_id: id, expires_at: @now + MetricReceipt::LIFETIME } }
-      MetricReceipt.insert_all(rows, unique_by: %i[environment_id event_id], returning: :event_id).rows.flatten.to_set
     end
 
     def row(event, configs)

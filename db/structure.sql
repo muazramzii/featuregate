@@ -156,7 +156,7 @@ CREATE TABLE public.audit_events (
     before jsonb DEFAULT '{}'::jsonb NOT NULL,
     after jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
-    CONSTRAINT audit_events_actor_type_check CHECK (((actor_type)::text = ANY ((ARRAY['user'::character varying, 'system'::character varying])::text[]))),
+    CONSTRAINT audit_events_actor_type_check CHECK (((actor_type)::text = ANY (ARRAY[('user'::character varying)::text, ('system'::character varying)::text]))),
     CONSTRAINT audit_events_user_has_actor CHECK ((((actor_type)::text <> 'user'::text) OR (actor_id IS NOT NULL)))
 );
 
@@ -203,10 +203,10 @@ CREATE TABLE public.change_requests (
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT change_requests_applied_state_consistent CHECK ((((state)::text = 'applied'::text) = ((applied_at IS NOT NULL) AND (applied_version_id IS NOT NULL)))),
-    CONSTRAINT change_requests_kind_check CHECK (((kind)::text = ANY ((ARRAY['change'::character varying, 'rollback'::character varying])::text[]))),
-    CONSTRAINT change_requests_reviewed_states_have_reviewer CHECK ((((state)::text <> ALL ((ARRAY['approved'::character varying, 'applied'::character varying, 'rejected'::character varying])::text[])) OR ((reviewer_id IS NOT NULL) AND (reviewed_at IS NOT NULL)))),
+    CONSTRAINT change_requests_kind_check CHECK (((kind)::text = ANY (ARRAY[('change'::character varying)::text, ('rollback'::character varying)::text]))),
+    CONSTRAINT change_requests_reviewed_states_have_reviewer CHECK ((((state)::text <> ALL (ARRAY[('approved'::character varying)::text, ('applied'::character varying)::text, ('rejected'::character varying)::text])) OR ((reviewer_id IS NOT NULL) AND (reviewed_at IS NOT NULL)))),
     CONSTRAINT change_requests_separation_of_duties CHECK (((reviewer_id IS NULL) OR (reviewer_id <> requester_id))),
-    CONSTRAINT change_requests_state_check CHECK (((state)::text = ANY ((ARRAY['draft'::character varying, 'pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'applied'::character varying, 'cancelled'::character varying, 'stale'::character varying])::text[])))
+    CONSTRAINT change_requests_state_check CHECK (((state)::text = ANY (ARRAY[('draft'::character varying)::text, ('pending'::character varying)::text, ('approved'::character varying)::text, ('rejected'::character varying)::text, ('applied'::character varying)::text, ('cancelled'::character varying)::text, ('stale'::character varying)::text])))
 );
 
 
@@ -244,7 +244,7 @@ CREATE TABLE public.environments (
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT environments_key_format CHECK (((key)::text ~ '^[a-z0-9][a-z0-9._-]*$'::text)),
-    CONSTRAINT environments_kind_check CHECK (((kind)::text = ANY ((ARRAY['development'::character varying, 'staging'::character varying, 'production'::character varying])::text[]))),
+    CONSTRAINT environments_kind_check CHECK (((kind)::text = ANY (ARRAY[('development'::character varying)::text, ('staging'::character varying)::text, ('production'::character varying)::text]))),
     CONSTRAINT environments_production_matches_kind CHECK ((production = ((kind)::text = 'production'::text)))
 );
 
@@ -323,8 +323,8 @@ CREATE TABLE public.feature_flags (
     updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT feature_flags_archived_at_matches_lifecycle CHECK ((((lifecycle)::text = 'archived'::text) = (archived_at IS NOT NULL))),
     CONSTRAINT feature_flags_key_format CHECK (((key)::text ~ '^[a-z0-9][a-z0-9._-]*$'::text)),
-    CONSTRAINT feature_flags_lifecycle_check CHECK (((lifecycle)::text = ANY ((ARRAY['active'::character varying, 'permanent'::character varying, 'deprecated'::character varying, 'archived'::character varying])::text[]))),
-    CONSTRAINT feature_flags_value_type_check CHECK (((value_type)::text = ANY ((ARRAY['boolean'::character varying, 'string'::character varying, 'number'::character varying, 'json'::character varying])::text[])))
+    CONSTRAINT feature_flags_lifecycle_check CHECK (((lifecycle)::text = ANY (ARRAY[('active'::character varying)::text, ('permanent'::character varying)::text, ('deprecated'::character varying)::text, ('archived'::character varying)::text]))),
+    CONSTRAINT feature_flags_value_type_check CHECK (((value_type)::text = ANY (ARRAY[('boolean'::character varying)::text, ('string'::character varying)::text, ('number'::character varying)::text, ('json'::character varying)::text])))
 );
 
 
@@ -474,7 +474,7 @@ CREATE TABLE public.invitations (
     revoked_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    CONSTRAINT invitations_role_check CHECK (((role)::text = ANY ((ARRAY['owner'::character varying, 'admin'::character varying, 'developer'::character varying, 'qa'::character varying, 'release_manager'::character varying, 'viewer'::character varying])::text[]))),
+    CONSTRAINT invitations_role_check CHECK (((role)::text = ANY (ARRAY[('owner'::character varying)::text, ('admin'::character varying)::text, ('developer'::character varying)::text, ('qa'::character varying)::text, ('release_manager'::character varying)::text, ('viewer'::character varying)::text]))),
     CONSTRAINT invitations_single_outcome CHECK ((NOT ((accepted_at IS NOT NULL) AND (revoked_at IS NOT NULL))))
 );
 
@@ -509,7 +509,7 @@ CREATE TABLE public.memberships (
     role character varying NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    CONSTRAINT memberships_role_check CHECK (((role)::text = ANY ((ARRAY['owner'::character varying, 'admin'::character varying, 'developer'::character varying, 'qa'::character varying, 'release_manager'::character varying, 'viewer'::character varying])::text[])))
+    CONSTRAINT memberships_role_check CHECK (((role)::text = ANY (ARRAY[('owner'::character varying)::text, ('admin'::character varying)::text, ('developer'::character varying)::text, ('qa'::character varying)::text, ('release_manager'::character varying)::text, ('viewer'::character varying)::text])))
 );
 
 
@@ -637,6 +637,40 @@ ALTER SEQUENCE public.outbox_events_id_seq OWNED BY public.outbox_events.id;
 
 
 --
+-- Name: outcome_buckets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.outcome_buckets (
+    id bigint NOT NULL,
+    flag_config_id bigint NOT NULL,
+    bucket_start timestamp(6) without time zone NOT NULL,
+    variant_key character varying(64) NOT NULL,
+    ok_count bigint DEFAULT 0 NOT NULL,
+    error_count bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT outcome_buckets_non_negative CHECK (((ok_count >= 0) AND (error_count >= 0)))
+);
+
+
+--
+-- Name: outcome_buckets_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.outcome_buckets_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: outcome_buckets_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.outcome_buckets_id_seq OWNED BY public.outcome_buckets.id;
+
+
+--
 -- Name: projects; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -690,8 +724,18 @@ CREATE TABLE public.rollout_plans (
     cancelled_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    target_variation character varying(64) NOT NULL,
+    brake_action character varying,
+    brake_max_increase integer,
+    brake_min_outcomes integer,
+    brake_evidence jsonb DEFAULT '{}'::jsonb NOT NULL,
+    paused_at timestamp(6) without time zone,
+    resumed_at timestamp(6) without time zone,
+    CONSTRAINT rollout_plans_brake_complete CHECK ((num_nulls(brake_action, brake_max_increase, brake_min_outcomes) = ANY (ARRAY[0, 3]))),
+    CONSTRAINT rollout_plans_brake_limits CHECK ((((brake_action)::text = ANY ((ARRAY['hold'::character varying, 'revert'::character varying])::text[])) AND ((brake_max_increase >= 1) AND (brake_max_increase <= 5000)) AND ((brake_min_outcomes >= 20) AND (brake_min_outcomes <= 100000)))),
+    CONSTRAINT rollout_plans_paused_by_brake CHECK ((((state)::text <> 'paused'::text) OR ((paused_at IS NOT NULL) AND (brake_action IS NOT NULL)))),
     CONSTRAINT rollout_plans_separation_of_duties CHECK (((reviewer_id IS NULL) OR (reviewer_id <> created_by_id))),
-    CONSTRAINT rollout_plans_state_check CHECK (((state)::text = ANY ((ARRAY['pending_approval'::character varying, 'active'::character varying, 'completed'::character varying, 'cancelled'::character varying, 'rejected'::character varying, 'stale'::character varying])::text[])))
+    CONSTRAINT rollout_plans_state_check CHECK (((state)::text = ANY ((ARRAY['pending_approval'::character varying, 'active'::character varying, 'completed'::character varying, 'cancelled'::character varying, 'rejected'::character varying, 'stale'::character varying, 'paused'::character varying, 'reverted'::character varying])::text[])))
 );
 
 
@@ -731,7 +775,7 @@ CREATE TABLE public.rollout_steps (
     updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT rollout_steps_applied_state_consistent CHECK ((((state)::text = 'applied'::text) = ((applied_version_id IS NOT NULL) AND (applied_at IS NOT NULL)))),
     CONSTRAINT rollout_steps_sequence_positive CHECK ((sequence > 0)),
-    CONSTRAINT rollout_steps_state_check CHECK (((state)::text = ANY ((ARRAY['pending'::character varying, 'applied'::character varying, 'cancelled'::character varying])::text[])))
+    CONSTRAINT rollout_steps_state_check CHECK (((state)::text = ANY (ARRAY[('pending'::character varying)::text, ('applied'::character varying)::text, ('cancelled'::character varying)::text])))
 );
 
 
@@ -1359,7 +1403,7 @@ CREATE TABLE public.users (
     theme character varying DEFAULT 'system'::character varying NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    CONSTRAINT users_theme_check CHECK (((theme)::text = ANY ((ARRAY['system'::character varying, 'light'::character varying, 'dark'::character varying])::text[])))
+    CONSTRAINT users_theme_check CHECK (((theme)::text = ANY (ARRAY[('system'::character varying)::text, ('light'::character varying)::text, ('dark'::character varying)::text])))
 );
 
 
@@ -1478,6 +1522,13 @@ ALTER TABLE ONLY public.organizations ALTER COLUMN id SET DEFAULT nextval('publi
 --
 
 ALTER TABLE ONLY public.outbox_events ALTER COLUMN id SET DEFAULT nextval('public.outbox_events_id_seq'::regclass);
+
+
+--
+-- Name: outcome_buckets id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.outcome_buckets ALTER COLUMN id SET DEFAULT nextval('public.outcome_buckets_id_seq'::regclass);
 
 
 --
@@ -1745,6 +1796,14 @@ ALTER TABLE ONLY public.organizations
 
 ALTER TABLE ONLY public.outbox_events
     ADD CONSTRAINT outbox_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: outcome_buckets outcome_buckets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.outcome_buckets
+    ADD CONSTRAINT outcome_buckets_pkey PRIMARY KEY (id);
 
 
 --
@@ -2204,6 +2263,20 @@ CREATE INDEX index_outbox_events_unprocessed ON public.outbox_events USING btree
 
 
 --
+-- Name: index_outcome_buckets_on_bucket_start; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_outcome_buckets_on_bucket_start ON public.outcome_buckets USING btree (bucket_start);
+
+
+--
+-- Name: index_outcome_buckets_unique_counter; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_outcome_buckets_unique_counter ON public.outcome_buckets USING btree (flag_config_id, bucket_start, variant_key);
+
+
+--
 -- Name: index_projects_on_organization_id_and_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2242,7 +2315,7 @@ CREATE INDEX index_rollout_plans_on_state_and_created_at ON public.rollout_plans
 -- Name: index_rollout_plans_one_open_per_config; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX index_rollout_plans_one_open_per_config ON public.rollout_plans USING btree (flag_config_id) WHERE ((state)::text = ANY ((ARRAY['pending_approval'::character varying, 'active'::character varying])::text[]));
+CREATE UNIQUE INDEX index_rollout_plans_one_open_per_config ON public.rollout_plans USING btree (flag_config_id) WHERE ((state)::text = ANY ((ARRAY['pending_approval'::character varying, 'active'::character varying, 'paused'::character varying])::text[]));
 
 
 --
@@ -2852,6 +2925,14 @@ ALTER TABLE ONLY public.solid_queue_batch_executions
 
 
 --
+-- Name: outcome_buckets fk_rails_bd3a5d4e3f; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.outcome_buckets
+    ADD CONSTRAINT fk_rails_bd3a5d4e3f FOREIGN KEY (flag_config_id) REFERENCES public.flag_configs(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: audit_events fk_rails_be0ed9e37f; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2946,6 +3027,7 @@ ALTER TABLE ONLY public.rollout_plans
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224000001'),
 ('20261223000006'),
 ('20261223000005'),
 ('20261223000004'),

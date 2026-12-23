@@ -43,6 +43,7 @@ RSpec.describe "Permission matrix" do
     [ :change_request, :cancel? ] => %w[owner release_manager],
     [ :rollout_plan, :review? ] => %w[owner release_manager],
     [ :rollout_plan, :advance? ] => %w[owner release_manager],
+    [ :rollout_plan, :resume? ] => %w[owner release_manager],
     [ :rollout_plan, :cancel? ] => %w[owner release_manager]
   }
 

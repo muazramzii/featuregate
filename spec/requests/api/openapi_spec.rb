@@ -59,6 +59,14 @@ RSpec.describe "OpenAPI description" do
     expect_documented 200
   end
 
+  it "describes reported results" do
+    outcomes = [ { flag_key: workspace.flag.key, variation_key: "on", ok: 3, errors: 1 }, { flag_key: "ghost" } ]
+    2.times do
+      api_post "outcomes", { report_id: "report-0001", outcomes: outcomes }, token: token
+      expect_documented 202
+    end
+  end
+
   it "describes events and health" do
     flag = workspace.flag
     api_post "events", { events: [ { event_id: "event-0001", flag_key: flag.key, variation_key: "on", reason: "DEFAULT" }, { event_id: "x" } ] }, token: token
@@ -73,7 +81,7 @@ RSpec.describe "OpenAPI description" do
   end
 
   it "describes every error" do
-    other_scope = { "evaluate" => "events", "evaluate/batch" => "events", "events" => "evaluate" }
+    other_scope = { "evaluate" => "events", "evaluate/batch" => "events", "events" => "evaluate", "outcomes" => "evaluate" }
     other_scope.each do |path, scope|
       api_post path, raw: "{", token: token
       expect_documented 400

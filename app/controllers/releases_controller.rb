@@ -1,6 +1,6 @@
 class ReleasesController < ProjectController
   VIEWS = {
-    "review" => { label: "Needs review", requests: { state: "pending" }, plans: { state: "pending_approval" } },
+    "review" => { label: "Needs a decision", requests: { state: "pending" }, plans: { state: RolloutPlan::WAITING_STATES } },
     "open" => { label: "In progress", requests: { state: %w[draft approved] }, plans: { state: "active" } },
     "closed" => { label: "Closed", requests: { state: ChangeRequest::STATES - ChangeRequest::OPEN_STATES }, plans: { state: RolloutPlan::STATES - RolloutPlan::OPEN_STATES } }
   }.freeze

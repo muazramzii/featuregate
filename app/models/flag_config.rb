@@ -7,6 +7,7 @@ class FlagConfig < ApplicationRecord
   has_many :change_requests, dependent: :restrict_with_error
   has_many :rollout_plans, dependent: :restrict_with_error
   has_many :evaluation_buckets, dependent: :restrict_with_error
+  has_many :outcome_buckets, dependent: :restrict_with_error
 
   delegate :organization_id, :organization, to: :project
   delegate :production?, to: :environment

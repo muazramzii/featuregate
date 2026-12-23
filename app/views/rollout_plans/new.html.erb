@@ -18,7 +18,7 @@
     <button type="button" class="btn btn-quiet mt-1" data-action="rows#add" data-rows-target="add"><%= icon :plus %>Add step</button>
     <p class="sr-only" aria-live="polite" data-rows-target="status"></p>
   </fieldset>
+  <%= render "rollout_plans/brake_fields" %>
   <%= render "shared/reason", form: form, value: @reason, label: "Why this rollout?" %>
-  <p class="text-ink-2">FeatureGate doesn't measure whether your app is healthy. Scheduled steps run on time unless someone cancels the rollout or uses the kill switch.</p>
   <div class="flex gap-2"><%= form.button current_environment.production? ? "Submit for review" : "Start rollout", name: nil, class: "btn btn-primary" %><%= link_to "Cancel", targeting_flag_path(key: @flag.key), class: "btn" %></div>
 <% end %>

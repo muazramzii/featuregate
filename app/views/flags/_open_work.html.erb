@@ -1,4 +1,6 @@
-<% if @open_plan %>
+<% if @open_plan&.paused? %>
+  <div class="notice notice-bad mb-4" role="status"><%= icon :stop %><p class="grow"><%= link_to "The automatic brake stopped the rollout", rollout_plan_path(@open_plan), class: "font-semibold underline underline-offset-2" %> <%= time_ago(@open_plan.paused_at) %>: <%= @open_plan.stop_reason %>. Someone has to decide whether it continues.</p></div>
+<% elsif @open_plan %>
   <div class="notice mb-4"><%= icon :releases %><p class="grow"><%= link_to "A rollout in #{pluralize(@open_plan.rollout_steps.size, "step")}", rollout_plan_path(@open_plan), class: "link" %> <%= @open_plan.active? ? "is running" : "is waiting for approval" %>. Any other change to this flag here closes it.</p><%= state_badge(@open_plan.state) %></div>
 <% end %>
 <% @open_requests.each do |request| %>

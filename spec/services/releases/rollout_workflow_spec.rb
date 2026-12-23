@@ -94,6 +94,16 @@ RSpec.describe Releases::RolloutWorkflow do
     expect(attempt.call([ step(10) ])).to match(/open rollout plan/)
   end
 
+  it "refuses a first step that changes nothing, which could never run" do
+    plan = approved([ step(10), step(50) ])
+    manager = workspace.member("release_manager")
+    described_class.new(plan, manager).advance!(step_id: plan.next_step.id)
+    described_class.new(plan, manager).cancel!
+    config.reload
+    expect { plan!([ step(10), step(50) ]) }.to raise_error(DomainError::Invalid, /serves already/)
+    expect(plan!([ step(20), step(50) ])).to be_pending_approval
+  end
+
   it "needs the flag to be on" do
     off = workspace.config(workspace.flag(key: "off-flag"), "production")
     expect {

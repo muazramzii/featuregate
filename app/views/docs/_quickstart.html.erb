@@ -15,6 +15,6 @@ SH
 <ol>
   <li>In production, change the flag's Targeting and submit it for review.</li>
   <li>An owner or release manager other than you reads the exact differences, approves them and applies the change.</li>
-  <li>Plan a rollout to raise the percentage in steps, by hand or on a schedule.</li>
+  <li>Plan a rollout to raise the percentage in steps, by hand or on a schedule. If your app <%= link_to "reports results", docs_page_path(page: "sdks", anchor: "results"), class: "link" %>, the rollout can stop itself.</li>
   <li>If something goes wrong, the kill switch turns the flag off without review.</li>
 </ol>

@@ -43,6 +43,7 @@ module ApplicationHelper
     "draft" => [ "Draft", nil, :audit ], "pending" => [ "Needs review", "warn", :clock ], "approved" => [ "Approved", "accent", :check ],
     "applied" => [ "Applied", "good", :check ], "rejected" => [ "Rejected", "bad", :close ], "cancelled" => [ "Cancelled", nil, :close ],
     "stale" => [ "Out of date", nil, :clock ], "pending_approval" => [ "Needs review", "warn", :clock ], "active" => [ "Running", "accent", :releases ],
+    "paused" => [ "Stopped by brake", "bad", :stop ], "reverted" => [ "Put back by brake", "bad", :undo ],
     "completed" => [ "Completed", "good", :check ], "revoked" => [ "Revoked", "bad", :close ], "expired" => [ "Expired", nil, :clock ]
   }.freeze
 

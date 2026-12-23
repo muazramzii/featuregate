@@ -7,7 +7,7 @@ module Flags
   #   pointer -> close work based on the old version -> audit + outbox -> commit
   class ConfigWriter
     # Kinds allowed to touch production. A plain "edit" is not one of them.
-    PRODUCTION_KINDS = %w[initial approved_change rollout_step kill_switch].freeze
+    PRODUCTION_KINDS = %w[initial approved_change rollout_step brake kill_switch].freeze
 
     def initialize(config)
       @config = config

@@ -8,7 +8,8 @@ RSpec.shared_context "with the demo workspace" do
     flag = "#{production}/flags/new-checkout"
     [ production, "#{production}/flags", "#{production}/flags/new", flag, "#{flag}/targeting", "#{flag}/variations", "#{flag}/history", "#{flag}/history/2", "#{flag}/analytics",
       "#{production}/flags/checkout-button/targeting", "#{production}/segments", "#{production}/segments/beta-testers", "#{production}/segments/new", "#{production}/releases",
-      "#{production}/changes/#{ChangeRequest.last.id}", "#{production}/rollouts/#{RolloutPlan.last.id}", "#{production}/rollouts/new?flag=express-shipping", "#{production}/analytics",
+      "#{production}/changes/#{ChangeRequest.last.id}", *RolloutPlan.where(state: %w[active paused], flag_config: FlagConfig.where(environment: Environment.where(production: true))).ids.map { |id| "#{production}/rollouts/#{id}" },
+      "#{production}/rollouts/new?flag=express-shipping", "#{production}/analytics",
       "#{production}/api-keys", "/w/meranti-labs/projects", "/w/meranti-labs/projects/storefront/edit", "/w/meranti-labs/audit-log", "/w/meranti-labs/members", "/w/meranti-labs/settings",
       "/w/meranti-labs/docs/api", "/w/meranti-labs/docs/sdks", "/profile" ]
   end

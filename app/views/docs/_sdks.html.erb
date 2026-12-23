@@ -29,6 +29,28 @@ RUBY
     renderNewCheckout();
   }
 TS
+<h2 id="results">Report whether it worked</h2>
+<p>A rollout with the automatic brake needs to know how often each variation fails. Tell the SDK after the code behind the flag has run. You decide what a failure is: an exception, a declined payment, a page that took too long.</p>
+<%= render "shared/code", label: "Ruby, with results", code: <<~RUBY %>
+  result = client.evaluate("new-checkout", default: false, context: context)
+  order = result.value ? new_checkout(cart) : old_checkout(cart)
+  client.record("new-checkout", result, ok: order.paid?)
+RUBY
+<%= render "shared/code", label: "TypeScript, with results", code: <<~TS %>
+  const result = await client.evaluate("new-checkout", context, false);
+  const order = result.value ? await newCheckout(cart) : await oldCheckout(cart);
+  client.record("new-checkout", result, { ok: order.paid });
+
+  // Before the process ends:
+  await client.close();
+TS
+<ul>
+  <li>Report every variation, not only the new one. The brake compares them.</li>
+  <li><code>record</code> only counts. The SDK sends the totals every 10 seconds in the background, so it doesn't slow down a request.</li>
+  <li>Call <code>close</code> before the process ends, or the last few seconds are lost.</li>
+  <li>Totals carry a flag, a variation and two numbers. Nothing about a person leaves your app.</li>
+  <li>The API key needs the <code>events</code> scope.</li>
+</ul>
 <h2>When the API can't be reached</h2>
 <ul>
   <li>A request times out after 1 second by default and is retried once for connection problems, 429 and 5xx answers.</li>

@@ -98,6 +98,40 @@ paths:
         "413": { $ref: "#/components/responses/BodyTooLarge" }
         "422": { $ref: "#/components/responses/InvalidRequest" }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/outcomes:
+    post:
+      tags: [Telemetry]
+      operationId: reportOutcomes
+      summary: Report how often each variation worked or failed
+      description: |
+        Needs a key with the `events` scope. The automatic brake of a rollout compares these totals. The SDKs collect
+        and send them for you. Send the totals since your last report, not a running total. A `report_id` is counted
+        once per environment, so it is safe to send the same report again after a timeout. Results count from the
+        moment they arrive.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OutcomesRequest" }
+            example:
+              report_id: 7f1c2a90-checkout-1
+              outcomes:
+                - { flag_key: new-checkout, variation_key: "on", ok: 118, errors: 2 }
+                - { flag_key: new-checkout, variation_key: "off", ok: 1073, errors: 11 }
+      responses:
+        "202":
+          description: How many entries were counted or unusable, and whether this report was already known.
+          headers: { X-Request-Id: { $ref: "#/components/headers/RequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OutcomesResponse" }
+              example: { accepted: 2, rejected: 0, duplicate: false }
+        "400": { $ref: "#/components/responses/MalformedJson" }
+        "401": { $ref: "#/components/responses/InvalidCredentials" }
+        "403": { $ref: "#/components/responses/InsufficientScope" }
+        "413": { $ref: "#/components/responses/BodyTooLarge" }
+        "422": { $ref: "#/components/responses/InvalidRequest" }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /health/live:
     get:
       tags: [Health]
@@ -245,6 +279,32 @@ components:
         accepted: { type: integer, minimum: 0 }
         duplicates: { type: integer, minimum: 0 }
         rejected: { type: integer, minimum: 0 }
+    OutcomesRequest:
+      type: object
+      required: [report_id, outcomes]
+      properties:
+        report_id: { type: string, pattern: "^[A-Za-z0-9_-]{8,64}$" }
+        outcomes:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required: [flag_key, variation_key, ok, errors]
+            description: At least one of the two totals has to be above zero.
+            properties:
+              flag_key: { $ref: "#/components/schemas/FlagKey" }
+              variation_key: { type: string, description: Has to be a variation of the flag. }
+              ok: { type: integer, minimum: 0, maximum: 1000000 }
+              errors: { type: integer, minimum: 0, maximum: 1000000 }
+    OutcomesResponse:
+      type: object
+      required: [accepted, rejected, duplicate]
+      additionalProperties: false
+      properties:
+        accepted: { type: integer, minimum: 0 }
+        rejected: { type: integer, minimum: 0 }
+        duplicate: { type: boolean }
     Error:
       type: object
       required: [error]

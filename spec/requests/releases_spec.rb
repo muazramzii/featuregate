@@ -125,6 +125,72 @@ RSpec.describe "Release workflows over HTTP" do
     expect(plan.reload.state).to eq("completed")
   end
 
+  it "plans a rollout with a brake, shows what it sees and continues it after a stop" do
+    workspace.configure(config, enabled: true)
+    as :developer
+    settings = { enabled: "true", max_increase: "1.5", min_outcomes: "100", action: "hold" }
+    plan_it = ->(brake) { post "#{base}/rollouts?flag=#{flag.key}", params: { variation: "on", base_version_id: config.current_version_id, reason: "Slowly", brake: brake, steps: { "0" => { percent: "10" }, "1" => { percent: "50" } } } }
+    [ { max_increase: "a lot" }, { max_increase: "1.555" }, { min_outcomes: "3" }, { min_outcomes: "1e3" }, { action: "explode" } ].each do |wrong|
+      plan_it.call(settings.merge(wrong))
+      expect(response).to have_http_status(:unprocessable_content), "accepted #{wrong}"
+      expect(response.body).to include(ERB::Util.html_escape(wrong.values.first)) unless wrong.key?(:action)
+    end
+    plan_it.call(settings)
+    plan = RolloutPlan.sole
+    expect(plan).to have_attributes(brake_action: "hold", brake_max_increase: 150, brake_min_outcomes: 100, target_variation: "on")
+    get "#{base}/rollouts/#{plan.id}"
+    expect(response.body).to include("Automatic brake", "1.5 percentage points", "Starts with the first step")
+
+    as :release_manager
+    post "#{base}/rollouts/#{plan.id}/approve"
+    post "#{base}/rollouts/#{plan.id}/advance", params: { step_id: plan.next_step.id }
+    get "#{base}/rollouts/#{plan.id}"
+    expect(response.body).to include("Collecting results", "hasn't reported any results")
+
+    report(config, at: 2.minutes.from_now, on: [ 60, 40 ], off: [ 990, 10 ])
+    travel 3.minutes
+    post "#{base}/rollouts/#{plan.id}/advance", params: { step_id: plan.reload.next_step.id }
+    follow_redirect!
+    expect(response.body).to include("The step did not run", "Stopped by brake", "40 of 100 results", "Continue rollout")
+    expect(config.reload.snapshot["default_weights"]["on"]).to eq(1_000)
+    [ base, "#{base}/releases", "#{base}/flags/#{flag.key}" ].each do |page|
+      get page
+      expect(response.body).to include("Stopped by brake").or include("The automatic brake stopped the rollout")
+    end
+
+    as :developer
+    post "#{base}/rollouts/#{plan.id}/resume", params: { reason: "Fixed" }
+    expect(response).to have_http_status(:forbidden)
+    as :release_manager
+    post "#{base}/rollouts/#{plan.id}/resume", params: { reason: "" }
+    expect(plan.reload).to be_paused
+    post "#{base}/rollouts/#{plan.id}/resume", params: { reason: "Fixed" }
+    expect(plan.reload).to be_active
+  end
+
+  it "suggests a brake only where the app reports results" do
+    workspace.configure(config, enabled: true)
+    as :developer
+    ticked = -> { Nokogiri::HTML(response.body).at_css("#brake_enabled")["checked"].present? }
+    get "#{base}/rollouts/new?flag=#{flag.key}"
+    expect(ticked.call).to be(false)
+    report(config, on: [ 1, 0 ])
+    get "#{base}/rollouts/new?flag=#{flag.key}"
+    expect(ticked.call).to be(true)
+  end
+
+  it "marks configuration changes on the flag's own chart only" do
+    workspace.configure(config, enabled: true)
+    EvaluationBucket.increment!([ { flag_config_id: config.id, bucket_start: Time.current.utc.beginning_of_hour, variant_key: "off", reason: "DEFAULT", count: 5, error_count: 0, latency_sum_ms: 1 } ])
+    as :viewer
+    get "#{flag_url}/analytics"
+    page = Nokogiri::HTML(response.body)
+    expect(page.css(".plot line.plot-change").size).to eq(2)
+    expect(page.at_css("table").text).to include("Approved change, version 2", "Created, version 1")
+    get "#{base}/analytics"
+    expect(Nokogiri::HTML(response.body).css(".plot-change")).to be_empty
+  end
+
   it "refuses a plan with steps that go down or times that can't be read" do
     workspace.configure(config, enabled: true)
     as :developer

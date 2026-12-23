@@ -7,6 +7,8 @@ class RolloutPlanPolicy < ApplicationPolicy
     FlagConfigPolicy.new(membership, record.flag_config).plan_rollout?
   end
 
+  def resume? = advance?
+
   def cancel? = advance? || (record.created_by_id == user.id && can?(:propose_production))
 
   private

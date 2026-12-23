@@ -39,6 +39,37 @@ RSpec.describe "Concurrent writes", :concurrent do
     expect(results.tally).to eq(applied: 1, skipped: 4)
   end
 
+  it "stops a rollout once when its check runs on several workers" do
+    config = workspace.configure(workspace.config(flag, "production"), enabled: true)
+    plan = rollout_with_brake(config, [ 10 ], [ 50 ], action: "revert")
+    report(config, at: 2.minutes.from_now, on: [ 60, 40 ], off: [ 990, 10 ])
+    results = race((1..5).to_a) { Releases::RolloutWorkflow.new(fresh(plan)).check_brake!(now: 3.minutes.from_now) }
+    expect(results.tally).to eq(stopped: 1, skipped: 4)
+    expect(config.flag_versions.where(change_kind: "brake").count).to eq(1)
+    expect(OutboxEvent.where(event_type: "rollout_plan.stopped").count).to eq(1)
+  end
+
+  it "never takes a step after the brake has stopped a rollout, whoever comes first" do
+    config = workspace.configure(workspace.config(flag, "production"), enabled: true)
+    plan = rollout_with_brake(config, [ 10 ], [ 50, 1.minute.from_now ])
+    report(config, at: 2.minutes.from_now, on: [ 60, 40 ], off: [ 990, 10 ])
+    step = plan.next_step
+    results = race(%i[check step]) do |action|
+      workflow = Releases::RolloutWorkflow.new(fresh(plan))
+      action == :check ? workflow.check_brake!(now: 3.minutes.from_now) : workflow.run_scheduled!(step_id: step.id, now: 3.minutes.from_now)
+    end
+    expect(results.tally).to eq(stopped: 1, skipped: 1)
+    expect(config.reload.snapshot["default_weights"]).to eq("on" => 1_000, "off" => 9_000)
+  end
+
+  it "counts a report once when it arrives several times at the same moment" do
+    environment = workspace.environment("production")
+    entries = %w[on off].map { |key| { "flag_key" => flag.key, "variation_key" => key, "ok" => 5, "errors" => 1 } }
+    results = race((1..5).to_a) { |n| Analytics::Outcomes.new(environment).ingest(report_id: "report-0001", entries: n.even? ? entries : entries.reverse) }
+    expect(results.map(&:duplicate).tally).to eq(false => 1, true => 4)
+    expect(OutcomeBucket.group(:variant_key).sum(:ok_count)).to eq("on" => 5, "off" => 5)
+  end
+
   it "leaves the flag off when a kill switch races with a rollout step" do
     config = workspace.configure(workspace.config(flag, "production"), enabled: true)
     plan = Releases::RolloutWorkflow.create!(config: config, membership: workspace.member("developer"), base_version_id: config.current_version_id, variation: "on", reason: "x",

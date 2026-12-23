@@ -7,6 +7,7 @@ Rails.application.routes.draw do
       post "evaluate", to: "evaluations#create"
       post "evaluate/batch", to: "evaluations#batch"
       post "events", to: "events#create"
+      post "outcomes", to: "outcomes#create"
     end
   end
 
@@ -93,6 +94,7 @@ Rails.application.routes.draw do
           post :reject
           post :cancel
           post :advance
+          post :resume
         end
       end
 

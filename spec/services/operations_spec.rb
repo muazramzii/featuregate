@@ -112,8 +112,10 @@ RSpec.describe "Operational services" do
     it "prunes expired counters and receipts but never audit events" do
       EvaluationBucket.increment!([ 100.days.ago, 1.day.ago ].map { |at| { flag_config_id: config.id, bucket_start: at.beginning_of_hour, variant_key: "on", reason: "DEFAULT", count: 1, error_count: 0, latency_sum_ms: 0 } })
       MetricReceipt.create!(environment: environment, event_id: "evt-00000001", expires_at: 1.minute.ago)
+      [ 31.days.ago, 29.days.ago ].each { |at| report(config, at: at, on: [ 1, 0 ]) }
       expect { RetentionJob.perform_now }.not_to change(AuditEvent, :count)
       expect(EvaluationBucket.count).to eq(1)
+      expect(OutcomeBucket.count).to eq(1)
       expect(MetricReceipt.count).to eq(0)
     end
 

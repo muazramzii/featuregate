@@ -22,7 +22,7 @@
     <%= render "shared/pager", page: @page %>
   <% else %>
     <div class="empty">
-      <% { "review" => [ "Nothing is waiting for review", "Production changes land here when someone submits them from a flag's Targeting tab." ],
+      <% { "review" => [ "Nothing needs a decision", "Production changes land here when someone submits them, and rollouts when their brake stops them." ],
            "open" => [ "Nothing is in progress", "Drafts, approved changes and running rollouts are listed here." ],
            "closed" => [ "No closed releases yet", "Applied, rejected and cancelled work is listed here." ] }.fetch(@view).then do |title, text| %><strong><%= title %></strong><p><%= text %></p><% end %>
     </div>

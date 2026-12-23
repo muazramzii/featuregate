@@ -29,7 +29,7 @@ class Release
 
     private
 
-    def awaiting_filters = { requests: { state: "pending" }, plans: { state: "pending_approval" } }
+    def awaiting_filters = { requests: { state: "pending" }, plans: { state: RolloutPlan::WAITING_STATES } }
   end
 
   def initialize(record)

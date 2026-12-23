@@ -13,9 +13,10 @@ RSpec.shared_examples "every dashboard page opens" do |role_name|
   let(:project) { organization.projects.find_by!(key: "storefront") }
 
   # The owner opens every flag. The others open one flag of each kind: rules with
-  # an active rollout, a split, a pending request, a pending rollout and archived.
+  # an active rollout, a split, a pending request, a pending rollout, a rollout
+  # stopped by its brake, and archived.
   let(:flags) do
-    keys = %w[new-checkout checkout-button search-ranking saved-carts new-product-page]
+    keys = %w[new-checkout checkout-button search-ranking saved-carts address-autofill new-product-page]
     role_name == "owner" ? project.feature_flags : project.feature_flags.where(key: keys)
   end
 

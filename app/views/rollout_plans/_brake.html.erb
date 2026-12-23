@@ -1,0 +1,25 @@
+<%# locals: (plan:, flag:, reading:) %>
+<section class="panel">
+  <div class="panel-head"><h2>Automatic brake</h2><span class="flex flex-wrap gap-2"><%= render "shared/simulated" if reading && reading.comparison.target.total.positive? %><%= brake_badge(plan, reading) %></span></div>
+  <div class="panel-body">
+    <% if reading %>
+      <% groups = [ reading.comparison.target, reading.comparison.rest ] %>
+      <% if groups.sum(&:total).zero? %>
+        <p class="mb-3">Your app hasn't reported any results since <%= time_tag_utc(reading.since) %>. <%= link_to "How to report results", docs_page_path(page: "sdks", anchor: "results"), class: "link" %></p>
+      <% else %>
+        <% highest = groups.map(&:error_rate).max %>
+        <h3>How often each variation failed</h3>
+        <ul class="mb-4 mt-2 grid gap-3.5">
+          <% groups.each do |group| %>
+            <li>
+              <div class="mb-1 flex flex-wrap items-baseline justify-between gap-x-4"><code><%= group.key %></code><span class="tabular-nums"><strong class="font-semibold"><%= group.total.zero? ? "no results" : share_text(group.errors, group.total) %></strong><% if group.total.positive? %> <span class="text-ink-2"><%= number_with_delimiter(group.errors) %> of <%= pluralize(number_with_delimiter(group.total), "result") %></span><% end %></span></div>
+              <%= meter(highest.zero? ? 0 : group.error_rate / highest, slot: variation_slot(flag, group.key)) %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    <% end %>
+    <p class="text-ink-2"><%= brake_rule(plan) %></p>
+    <% if reading && reading.comparison.target.total.positive? %><p class="hint mt-2">Results your app reported since <%= time_tag_utc(reading.since) %>. FeatureGate can't see what your app counts as a failure.</p><% end %>
+  </div>
+</section>

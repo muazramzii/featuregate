@@ -11,4 +11,4 @@
 <h2>I get 429</h2>
 <p>The key passed <%= number_with_delimiter(Rails.configuration.x.api_rate_limit) %> requests in a minute. Evaluate several flags with one batch request, or reuse a result for the length of a page view.</p>
 <h2>A scheduled step didn't run</h2>
-<p>Open the rollout. If the flag changed after the plan was approved, the plan is closed and marked out of date. Otherwise check that the background worker is running.</p>
+<p>Open the rollout. If it has a brake, the step waits until your app has reported enough results from the step before it. If the flag changed after the plan was approved, the plan is closed and marked out of date. Otherwise check that the background worker is running.</p>

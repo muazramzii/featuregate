@@ -85,6 +85,43 @@ RSpec.describe "Releasing to production in the browser" do
     expect(config.reload.snapshot["default_weights"]).to eq("on" => 5_000, "off" => 5_000)
   end
 
+  it "stops a rollout that makes things worse, and shows it on an open page" do
+    workspace.configure(config, enabled: true)
+    as(developer) do
+      visit "#{base}/rollouts/new?flag=#{flag.key}"
+      expect(page).to have_no_field("Results needed from each variation")
+      check "Stop this rollout if the new variation fails more often"
+      fill_in "Results needed from each variation", with: "50"
+      choose "Hold the percentage"
+      fill_in "Why this rollout?", with: "Slowly"
+      click_button "Submit for review"
+      expect(page).to have_text("Starts with the first step")
+    end
+
+    as(manager) do
+      visit "#{base}/rollouts/#{RolloutPlan.sole.id}"
+      in_dialog("Approve") do
+        expect(page).to have_text("You also approve the brake")
+        click_button "Approve rollout"
+      end
+      in_dialog("Go to 10% now") { click_button "Run step 1" }
+      expect(page).to have_text("Collecting results")
+
+      report(config, at: 1.minute.from_now, on: [ 30, 20 ], off: [ 495, 5 ])
+      Releases::RolloutWorkflow.new(RolloutPlan.sole).check_brake!(now: 2.minutes.from_now)
+      Outbox.drain
+      expect(page).to have_text("The automatic brake stopped this rollout")
+      expect(page).to have_text("on failed in 40.0% of 50 results")
+      expect(page).to have_no_button("Go to 50% now")
+      in_dialog("Continue rollout") do
+        fill_in "Why is it safe to continue?", with: "The address service is back"
+        click_button "Continue rollout"
+      end
+      expect(page).to have_text("The brake counts results from now on")
+      expect(page).to have_button("Go to 50% now")
+    end
+  end
+
   it "keeps the typed changes when someone else saved first" do
     staging = workspace.config(flag, :staging)
     as(developer) do

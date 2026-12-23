@@ -8,7 +8,7 @@
 
 <dl class="panel mb-5 grid grid-cols-2 divide-line max-sm:divide-y sm:grid-cols-4 sm:divide-x">
   <% [ [ "Flags on in #{current_environment.name}", "#{@enabled_count} of #{@flag_count}", flags_path(state: "on") ],
-       [ "Waiting for review", @pending_count, releases_path ],
+       [ "Needs a decision", @pending_count, releases_path ],
        [ "Unchanged for #{current_organization.stale_after_days} days", @stale_count, flags_path(lifecycle: "stale") ],
        [ "Evaluations, last 24 hours", number_with_delimiter(totals.count), analytics_path ] ].each do |label, value, path| %>
     <div class="p-4">
@@ -36,19 +36,19 @@
 
   <div class="grid grid-cols-1 gap-5">
     <section class="panel">
-      <div class="panel-head"><h2>Waiting for review</h2><% if @pending_count > @pending.size %><%= link_to "All #{@pending_count}", releases_path, class: "link" %><% end %></div>
+      <div class="panel-head"><h2>Needs a decision</h2><% if @pending_count > @pending.size %><%= link_to "All #{@pending_count}", releases_path, class: "link" %><% end %></div>
       <% if @pending.any? %>
         <ul class="rows">
           <% @pending.each do |release| %>
             <li class="px-4 py-3">
-              <%= link_to release_path(release), class: "row-link" do %><code><%= release.feature_flag.key %></code><% end %>
+              <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><%= link_to release_path(release), class: "row-link" do %><code><%= release.feature_flag.key %></code><% end %><%= state_badge(release.state) %></div>
               <p class="text-ink-2"><%= release.title %> in <%= release.environment.name %></p>
               <p class="hint"><%= release.author.name %>, <%= time_ago(release.created_at) %></p>
             </li>
           <% end %>
         </ul>
       <% else %>
-        <div class="empty"><strong>Nothing to review</strong><p>Production changes appear here when someone proposes one.</p></div>
+        <div class="empty"><strong>Nothing to decide</strong><p>Proposed production changes and rollouts that were stopped appear here.</p></div>
       <% end %>
     </section>
 

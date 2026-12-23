@@ -13,6 +13,11 @@ JSON
 <%= render "shared/code", label: "POST /api/v1/evaluate/batch", code: <<~JSON %>
   {"context": {"targeting_key": "demo-123"}, "flags": [{"flag_key": "new-checkout", "default": false}, {"flag_key": "checkout-button", "default": "control"}]}
 JSON
+<h2>Report results</h2>
+<%= render "shared/code", label: "POST /api/v1/outcomes", code: <<~JSON %>
+  {"report_id": "7f1c2a90-checkout-1", "outcomes": [{"flag_key": "new-checkout", "variation_key": "on", "ok": 118, "errors": 2}]}
+JSON
+<p>Totals since your last report, for the automatic brake of a rollout. The key needs the <code>events</code> scope. If you send the same <code>report_id</code> twice, it counts once, so a report can be repeated safely after a timeout.</p>
 <h2>Reasons</h2>
 <div class="table-wrap panel"><table class="table"><thead><tr><th scope="col">Reason</th><th scope="col">Meaning</th></tr></thead><tbody>
   <% ReleasesHelper::REASONS.each do |reason, text| %><tr><td><code><%= reason %></code></td><td><%= text %></td></tr><% end %>

@@ -1,0 +1,10 @@
+The automatic brake stopped the rollout of <%= @plan.feature_flag.key %> in <%= @plan.environment.name %>.
+
+<%= @plan.stop_reason %>.
+
+<% if @plan.reverted? %>Everyone gets what they had before the rollout again. The plan is closed. Plan a new rollout once the problem is fixed.
+<% elsif @plan.paused? %>The flag still serves <%= Snapshots::Describer.default(@plan.flag_config.snapshot) %>. No further step runs until someone decides whether to continue, cancel or use the kill switch.
+<% end %>
+<%= @url %>
+
+You get this email because you planned or approved this rollout.
