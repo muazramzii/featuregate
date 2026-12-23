@@ -1,15 +1,18 @@
 # Counters live in Rails.cache (Solid Cache), so limits are shared by every web
 # process instead of being per process.
 class Rack::Attack
-  API_KEY_PREFIX = /\ABearer (fgk_[a-z0-9]{12})_/i
+  API_KEY = /\ABearer (fgk_[a-z0-9]{12}_[A-Za-z0-9_-]{43})\z/i
 
+  # Counted by a digest of the whole key. Counting by its public prefix would let
+  # anyone who has seen the prefix use up the real key's allowance.
   throttle("api/key", limit: Rails.configuration.x.api_rate_limit, period: 1.minute) do |request|
-    request.get_header("HTTP_AUTHORIZATION").to_s[API_KEY_PREFIX, 1] if request.path.start_with?("/api/")
+    token = request.get_header("HTTP_AUTHORIZATION").to_s[API_KEY, 1] if request.path.start_with?("/api/")
+    Digest::SHA256.hexdigest(token) if token
   end
 
   # Requests without a plausible key are cheap to send and never legitimate.
   throttle("api/anonymous", limit: 60, period: 1.minute) do |request|
-    request.ip if request.path.start_with?("/api/") && !request.get_header("HTTP_AUTHORIZATION").to_s.match?(API_KEY_PREFIX)
+    request.ip if request.path.start_with?("/api/") && !request.get_header("HTTP_AUTHORIZATION").to_s.match?(API_KEY)
   end
 
   throttle("sign-in/ip", limit: 20, period: 1.minute) { |request| request.ip if request.post? && request.path == "/sign-in" }
@@ -21,7 +24,7 @@ class Rack::Attack
   end
   throttle("sign-up/ip", limit: 20, period: 1.hour) { |request| request.ip if request.post? && request.path == "/sign-up" }
   throttle("password/ip", limit: 10, period: 15.minutes) { |request| request.ip if request.post? && request.path == "/password" }
-  throttle("invitations/ip", limit: 30, period: 5.minutes) { |request| request.ip if request.path.start_with?("/invitations/") }
+  throttle("invitations/ip", limit: 30, period: 5.minutes) { |request| request.ip if request.path == "/invitation" }
 
   self.throttled_responder = lambda do |request|
     data = request.env["rack.attack.match_data"]

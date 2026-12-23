@@ -21,7 +21,7 @@ class ProfilesController < ApplicationController
     end
   end
 
-  def theme
+  def update_theme
     choice = params[:theme].to_s
     return head(:unprocessable_content) if User::THEMES.exclude?(choice)
 

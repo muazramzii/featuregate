@@ -17,13 +17,15 @@ Rails.application.routes.draw do
     post "sign-up", to: "users/registrations#create", as: :user_registration
   end
 
-  get "invitations/:token", to: "invitation_acceptances#show", as: :invitation_acceptance
-  post "invitations/:token", to: "invitation_acceptances#create"
+  # The token travels as a parameter because request logs filter parameters but
+  # print paths as they are.
+  get "invitation", to: "invitation_acceptances#show", as: :invitation_acceptance
+  post "invitation", to: "invitation_acceptances#create"
 
   resource :onboarding, only: %i[new create]
   resource :profile, only: %i[show update] do
     patch :password
-    patch :theme
+    patch :theme, action: :update_theme
   end
 
   # Everything below belongs to one workspace. The workspace, project and

@@ -4,7 +4,7 @@ class InvitationAcceptancesController < ApplicationController
   def show
     @invitation = Invitation.includes(:organization, :inviter).find_by_token(params[:token])
     # Come back here after signing in or signing up.
-    store_location_for(:user, invitation_acceptance_path(params[:token])) if @invitation&.usable? && !user_signed_in?
+    store_location_for(:user, invitation_acceptance_path(token: params[:token])) if @invitation&.usable? && !user_signed_in?
     render :show, status: @invitation&.usable? ? :ok : :not_found
   end
 

@@ -33,6 +33,10 @@ module FeatureGate
 
       "development-only-pepper"
     end
+    # At debug level Action Mailer logs whole messages, and ours carry reset and
+    # invitation tokens.
+    config.action_mailer.logger = nil
+
     config.x.api_rate_limit = Integer(ENV.fetch("FEATUREGATE_API_RATE_LIMIT", 6000))
   end
 end

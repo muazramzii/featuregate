@@ -9,7 +9,7 @@
         <%= link_to "Sign in", new_user_session_path, class: "btn" %>
       </div>
     <% elsif @invitation.email.casecmp?(current_user.email) %>
-      <%= button_to "Join #{@invitation.organization.name}", invitation_acceptance_path(params[:token]), class: "btn btn-primary" %>
+      <%= button_to "Join #{@invitation.organization.name}", invitation_acceptance_path, params: { token: params[:token] }, class: "btn btn-primary" %>
     <% else %>
       <div class="notice notice-warn"><%= icon :alert %><p>You are signed in as <%= current_user.email %>. Sign out, then open this link again with the invited address.</p></div>
     <% end %>
