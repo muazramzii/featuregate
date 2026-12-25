@@ -6,7 +6,10 @@ import { FeatureGateClient, type Context } from "../src/index.js";
 import { DOWN, KEY, ON, start } from "./server.js";
 
 test("the timeout covers the retry", async (t) => {
-  const { client, requests } = await start(t, [{ ...ON, delayMs: 2000 }], { timeoutMs: 300 });
+  const { client, requests, baseUrl } = await start(t, [ON, { ...ON, delayMs: 2000 }], { timeoutMs: 300 });
+  // The first fetch of a process loads Node's HTTP client, which can take longer than the timeout on a busy machine.
+  await fetch(baseUrl, { method: "POST", body: "{}" });
+  requests.length = 0;
   const started = performance.now();
   assert.equal(await client.boolean("new-checkout", {}, false), false);
   assert.ok(performance.now() - started < 600);
