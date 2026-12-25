@@ -29,7 +29,7 @@ RSpec.describe "Signing in to a public demo" do
     visit "/sign-in"
     fill_in "Email", with: "tom@meranti.example"
     fill_in "Password", with: Demo::DEVELOPMENT_PASSWORD
-    click_button "Sign in", exact: true
+    find_field("Password").send_keys(:enter)
     expect(page).to have_css("summary[aria-label='Account: Tom Becker']")
   end
 end

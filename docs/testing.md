@@ -41,15 +41,15 @@ From 23 December 2026, on a Windows 11 laptop with Docker Desktop.
 
 | Check | Result |
 | --- | --- |
-| `bin/test` | 297 examples, 0 failures, about 3 minutes with 7 processes |
-| `rubocop` | 227 files, no offenses |
+| `bin/test` | 308 examples, 0 failures, about 2 minutes in GitHub Actions on 25 December 2026 |
+| `rubocop` | 230 files, no offenses |
 | `brakeman` | 0 warnings, 0 errors |
 | `bundler-audit`, `importmap audit`, `npm audit` | No known vulnerable packages on that day |
 | Ruby SDK | 37 tests and 5 integration tests, 0 failures |
 | TypeScript SDK | 39 tests including 4 integration tests, 0 failures |
 | API explorer | 5 tests, 0 failures, on 25 December 2026 |
 | `examples/checkout/brake.rb` | The brake stopped a feature failing 20% of the time after 51 seconds |
-| `script/smoke_test` | 19 checks passed |
+| `script/smoke_test` | 20 checks passed, on 25 December 2026 |
 
 The same checks run in GitHub Actions on each push, see `.github/workflows/ci.yml`. The main suite runs there twice, on PostgreSQL 17 and on 18. CI uses throwaway credentials only.
 

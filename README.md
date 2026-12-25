@@ -537,10 +537,10 @@ The suite covers the evaluator, database constraints, concurrent edits, permissi
 
 | Check | Result |
 | --- | --- |
-| Main suite | 297 examples, 0 failures |
+| Main suite | 308 examples, 0 failures |
 | Ruby SDK | 37 tests and 5 against a running server, 0 failures |
 | TypeScript SDK | 39 tests, 4 of them against a running server, 0 failures |
-| Production image | 19 checks passed, including a restored backup |
+| Production image | 20 checks passed, including a restored backup |
 | RuboCop, Brakeman, dependency audits | No offenses, no warnings, no known vulnerable packages on the day of the run |
 
 GitHub Actions runs all of these on each push. Dates, details and a benchmark with its limits are in [docs/testing.md](docs/testing.md).
