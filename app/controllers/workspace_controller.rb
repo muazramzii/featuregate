@@ -37,10 +37,10 @@ class WorkspaceController < ApplicationController
   end
 
   # Workspace-level pages still need somewhere for the sidebar links to point:
-  # the project used last, or the first one that is not archived.
+  # the project used last, or the oldest one that is not archived.
   def nav_project
     @nav_project ||= current_project || begin
-      projects = current_organization.projects.active.order(:name)
+      projects = current_organization.projects.active.order(:id)
       projects.find_by(id: session[:project_id]) || projects.first
     end
   end
