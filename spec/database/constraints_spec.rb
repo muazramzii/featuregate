@@ -77,8 +77,10 @@ RSpec.describe "Database constraints" do
   end
 
   it "does not delete a parent out from under its history" do
-    refused(ActiveRecord::InvalidForeignKey) { sql("DELETE FROM feature_flags WHERE id = ?", flag.id) }
-    refused(ActiveRecord::InvalidForeignKey) { sql("DELETE FROM organizations WHERE id = ?", workspace.organization.id) }
+    # PostgreSQL 18 has an error code of its own for ON DELETE RESTRICT.
+    still_used = /referenced from table/
+    refused(ActiveRecord::StatementInvalid, still_used) { sql("DELETE FROM feature_flags WHERE id = ?", flag.id) }
+    refused(ActiveRecord::StatementInvalid, still_used) { sql("DELETE FROM organizations WHERE id = ?", workspace.organization.id) }
   end
 
   it "accepts a brake only when it is complete and within its limits" do
