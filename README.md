@@ -140,9 +140,11 @@ What a person may do depends on the role in the workspace. The dashboard shows o
 
 | Sign in | Create an account | Your profile |
 | --- | --- | --- |
-| ![Sign-in form](docs/screenshots/12-sign-in.png) | ![Sign-up form](docs/screenshots/13-sign-up.png) | ![Profile with name, theme and password](docs/screenshots/29-profile.png) |
+| ![Sign-in form with six demo accounts below it, each with a sign-in button](docs/screenshots/12-sign-in.png) | ![Sign-up form](docs/screenshots/13-sign-up.png) | ![Profile with name, theme and password](docs/screenshots/29-profile.png) |
 
 Whoever signs up creates a workspace and becomes its owner. One account can belong to several workspaces with a different role in each. Passwords have at least 12 characters, and ten wrong ones lock the account for 15 minutes. The profile holds the name, the theme and the password.
+
+The list under the sign-in form is there in development and on a public demo. An ordinary installation doesn't show it.
 
 #### Projects
 
