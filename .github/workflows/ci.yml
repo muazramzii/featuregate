@@ -46,10 +46,14 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Compose runs version 17, the public demo runs version 18.
+    strategy:
+      fail-fast: false
+      matrix: { postgres: ["17.12", "18.7"] }
     env: { CI: "true" }
-    services: &postgres
+    services:
       postgres:
-        image: postgres:17.12-alpine
+        image: postgres:${{ matrix.postgres }}-alpine
         env: { POSTGRES_USER: featuregate, POSTGRES_PASSWORD: featuregate-ci }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U featuregate" --health-interval 3s --health-retries 20
@@ -64,14 +68,19 @@ jobs:
         env: { TEST_PROCESSES: "4" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
-        with: { name: browser-failures, path: tmp/capybara, if-no-files-found: ignore }
+        with: { name: 'browser-failures-${{ matrix.postgres }}', path: tmp/capybara, if-no-files-found: ignore }
 
   # Both SDKs, first alone and then against a running server with demo data. At
   # the end a made-up shop breaks a feature, and the brake has to stop it.
   sdk:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    services: *postgres
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env: { POSTGRES_USER: featuregate, POSTGRES_PASSWORD: featuregate-ci }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U featuregate" --health-interval 3s --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
