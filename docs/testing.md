@@ -40,7 +40,7 @@ From 23 December 2026, on a Windows 11 laptop with Docker Desktop.
 | Check | Result |
 | --- | --- |
 | `bin/test` | 292 examples, 0 failures, about 3 minutes with 7 processes |
-| `rubocop` | 224 files, no offenses |
+| `rubocop` | 225 files, no offenses |
 | `brakeman` | 0 warnings, 0 errors |
 | `bundler-audit`, `importmap audit`, `npm audit` | No known vulnerable packages on that day |
 | Ruby SDK | 37 tests and 5 integration tests, 0 failures |
@@ -123,6 +123,28 @@ No request failed.
 
 **What came out of it.** Counting each evaluation used to wait for the disk. Letting only the counters commit without waiting raised throughput with 4 processes and 8 clients from 159 to 241 requests per second and lowered p50 from 36.2 to 26.6 ms. The price is described in [database.md](database.md).
 
+## Case study
+
+`script/case_study.rb` measures three claims from the case study in the README against the running demo workspace: whether anyone loses a feature while its rollout grows, how long the kill switch takes, and what an application notices when FeatureGate doesn't answer. It takes about 20 seconds.
+
+```sh
+docker compose exec web bin/rails runner script/case_study.rb
+docker compose exec web bin/rails db:seed:replant
+```
+
+Results from 25 December 2026, with the development setup on the same laptop:
+
+| What | Result |
+| --- | --- |
+| Customers with the feature at 10%, 50% and 100%, of 10,000 | 1,042, 5,006 and 10,000 |
+| Customers who lost it between two steps | 0 |
+| First request after the kill switch, 10 times | Off variation each time |
+| From the kill switch to that answer | Median 112 ms, slowest 310 ms |
+| Ruby SDK, connection refused, 10 calls | Default from the code, after at most 80 ms |
+| Ruby SDK, server that never answers, 10 calls | Default from the code, after at most 1,003 ms |
+
+The first two rows calculate the assignment with the evaluator's own code instead of asking the API 30,000 times. Loading the demo data creates new projects, and their ids are part of the hash, so the share at 10% differs a little each time. The kill switch time starts when the change is made, not when a person moves the mouse, and it has no network in it. The second command puts the demo data back, because the script adds 20 versions to `new-checkout` in staging. It deletes everything else in the development database.
+
 ## Screenshots
 
 `script/screenshots.rb` signs in to a running demo workspace with a real browser and writes the pictures in `docs/screenshots`. Reset the demo data first, so they match:
@@ -134,3 +156,5 @@ docker compose up -d web worker
 docker compose exec -e SCREENSHOT_DIR=/tmp/shots web bundle exec ruby script/screenshots.rb
 docker compose cp web:/tmp/shots/. docs/screenshots
 ```
+
+It uses one browser per person, up to four at the same time, and takes about half a minute. The two pictures of the sample shop need the shop from `examples/checkout` running as well. Pass its address, as seen from where the script runs, in `SHOP_URL`.

@@ -141,6 +141,8 @@ Logs go to standard output, one request id per line. The same id is in API error
 
 [testing.md](testing.md) has measurements from a laptop. Evaluation is limited by CPU time in the web processes, so raise `WEB_CONCURRENCY` first. Each web process uses up to `RAILS_MAX_THREADS` database connections and the worker a few more, and PostgreSQL allows 100 by default.
 
+Memory measured on 25 December 2026 with `docker stats`, for the production image with the demo workspace, one web process, one job process and 300 page views: web 164 MB, worker 239 MB, PostgreSQL 72 MB. More web processes, more data and longer uptime need more.
+
 ## Checking an image
 
 ```sh
