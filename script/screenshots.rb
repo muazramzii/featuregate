@@ -1,6 +1,7 @@
 # Takes the README screenshots from a running copy of the demo workspace.
 #
 #   docker compose exec web bundle exec ruby script/screenshots.rb
+#   docker compose exec web bundle exec ruby script/screenshots.rb visitor    # only one of the SESSIONS below
 #
 # The two pictures of the sample shop need it running as well. Pass its address,
 # as seen from where this script runs, in SHOP_URL.
@@ -35,12 +36,12 @@ class Camera
     sign_in(account) if account
   end
 
-  def shoot(name, path)
+  def shoot(name, path, whole_page: false)
     visit(path)
     yield @browser if block_given?
     settle
     FileUtils.mkdir_p(OUTPUT)
-    @browser.screenshot(path: File.join(OUTPUT, "#{name}.png"), area: @area)
+    @browser.screenshot(path: File.join(OUTPUT, "#{name}.png"), **(whole_page ? { full: true } : { area: @area }))
     overflow = @browser.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     puts "#{name}.png  #{location.delete_prefix(BASE_URL)}#{"  (page is #{overflow}px too wide)" if overflow.positive?}"
   end
@@ -89,7 +90,7 @@ end
 SESSIONS = {
   visitor: lambda do
     camera = Camera.new(account: nil, size: FORM)
-    camera.shoot("12-sign-in", "/sign-in")
+    camera.shoot("12-sign-in", "/sign-in", whole_page: true)
     camera.shoot("13-sign-up", "/sign-up")
     camera
   end,
@@ -167,5 +168,6 @@ SESSIONS = {
 if $PROGRAM_NAME == __FILE__
   Thread.abort_on_exception = true
   sessions = ENV["SHOP_URL"] ? SESSIONS : SESSIONS.except(:shopper)
-  sessions.values.each_slice(4) { |some| some.map { |session| Thread.new { session.call.close } }.each(&:join) }
+  sessions = ARGV.any? ? sessions.fetch_values(*ARGV.map(&:to_sym)) : sessions.values
+  sessions.each_slice(4) { |some| some.map { |session| Thread.new { session.call.close } }.each(&:join) }
 end
