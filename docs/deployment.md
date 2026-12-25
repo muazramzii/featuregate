@@ -1,6 +1,6 @@
 # Deployment
 
-This describes one host with Docker, a TLS proxy in front, and PostgreSQL in a container or elsewhere. Nothing here creates paid resources.
+Most of this describes one host with Docker, a TLS proxy in front, and PostgreSQL in a container or elsewhere. [Railway](#railway) has its own section, and it costs money.
 
 ## First start
 
@@ -27,6 +27,7 @@ To see the production image without TLS on your own computer, set `FEATUREGATE_F
 | `FEATUREGATE_HOST` | `localhost` | Host name people open. Others are refused. |
 | `FEATUREGATE_PORT` | `3000` | Port on the host |
 | `FEATUREGATE_FORCE_SSL` | `true` | HTTPS redirects, HSTS and secure cookies |
+| `FEATUREGATE_CLIENT_IP_HEADER` | none | For platforms that put the visitor's address in a header of their own, such as `X-Real-IP`. Only safe if the platform replaces whatever the visitor sent. With an ordinary proxy that sets `X-Forwarded-For`, leave it empty. |
 | `FEATUREGATE_API_RATE_LIMIT` | `6000` | Requests per minute and key |
 | `WEB_CONCURRENCY` | `0` | Extra web processes. `0` serves everything from one process. For more traffic, start with the number of CPU cores. |
 | `RAILS_MAX_THREADS` | `3` | Threads per web process |
@@ -40,6 +41,32 @@ To see the production image without TLS on your own computer, set `FEATUREGATE_F
 | `DEBIAN_MIRROR` | `deb.debian.org` | Mirror used while building the image |
 
 `JOB_CONCURRENCY`, `DB_POOL`, `RAILS_LOG_LEVEL`, `SOLID_QUEUE_IN_PUMA` and the demo variables aren't passed on by `compose.production.yaml`. Add them there if you need them.
+
+## Railway
+
+The [public demo](https://featuregate-demo.up.railway.app) runs on Railway as three services: the `postgres` template, and `web` and `worker` from this repository's `Dockerfile`. Railway builds the last stage of the file, which is the production image.
+
+| Setting | `web` | `worker` |
+| --- | --- | --- |
+| Start command | none, the image's own | `./bin/jobs start` |
+| Health check | `/health/ready` | none, it has no port |
+| Public address | on port 3000 | none |
+| Variables | the table below | the same `DATABASE_URL`, `SECRET_KEY_BASE`, `FEATUREGATE_API_KEY_PEPPER` and `FEATUREGATE_HOST`, as references to `web` |
+
+| Variable on `web` | Value |
+| --- | --- |
+| `PORT` | `3000` |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}`, which uses the private network |
+| `SECRET_KEY_BASE`, `FEATUREGATE_API_KEY_PEPPER` | two different values from `openssl rand -hex 64` |
+| `FEATUREGATE_HOST` | the public domain, written out. `RAILWAY_PUBLIC_DOMAIN` kept the old name after we renamed the domain, and every request got a 403. |
+| `FEATUREGATE_CLIENT_IP_HEADER` | `X-Real-IP` |
+| `FEATUREGATE_SEED_DEMO`, `DEMO_PASSWORD` | only for a demo |
+
+Set the variables before the first deployment, because the demo workspace is loaded only while the database is being created. Deploy `web` first and `worker` when `web` is healthy, so the tables exist. Later deployments can go out together as long as migrations only add to the schema.
+
+Railway replaces `X-Real-IP`, so visitors can't choose the address they are counted under. We sent requests without a key, each claiming a different address, and the limit still applied after 60.
+
+Railway bills memory and CPU by use. On the first day the three services used about 520 MB of memory together. Give `web` and `worker` a memory limit, and set a usage limit for the workspace. Backups aren't part of this setup: turn them on for the PostgreSQL volume before you keep anything there that you can't lose.
 
 ## Secrets
 

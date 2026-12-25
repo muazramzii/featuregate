@@ -5,7 +5,7 @@ FeatureGate is a modular monolith: one Rails application, one PostgreSQL databas
 | Part | Choice |
 | --- | --- |
 | Language and framework | Ruby 3.4, Rails 8.1 |
-| Database | PostgreSQL 17 |
+| Database | PostgreSQL 17, tested on 18 as well |
 | Interface | Server-rendered ERB, Turbo, Stimulus, Tailwind CSS 4, import maps |
 | Sign-in and permissions | Devise, Pundit |
 | Jobs, cache, live updates | Solid Queue, Solid Cache, Solid Cable, all in the same database |

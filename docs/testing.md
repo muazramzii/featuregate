@@ -39,8 +39,8 @@ From 23 December 2026, on a Windows 11 laptop with Docker Desktop.
 
 | Check | Result |
 | --- | --- |
-| `bin/test` | 292 examples, 0 failures, about 3 minutes with 7 processes |
-| `rubocop` | 225 files, no offenses |
+| `bin/test` | 296 examples, 0 failures, about 3 minutes with 7 processes |
+| `rubocop` | 227 files, no offenses |
 | `brakeman` | 0 warnings, 0 errors |
 | `bundler-audit`, `importmap audit`, `npm audit` | No known vulnerable packages on that day |
 | Ruby SDK | 37 tests and 5 integration tests, 0 failures |
@@ -48,7 +48,7 @@ From 23 December 2026, on a Windows 11 laptop with Docker Desktop.
 | `examples/checkout/brake.rb` | The brake stopped a feature failing 20% of the time after 51 seconds |
 | `script/smoke_test` | 19 checks passed |
 
-The same checks run in GitHub Actions on each push, see `.github/workflows/ci.yml`. CI uses throwaway credentials only.
+The same checks run in GitHub Actions on each push, see `.github/workflows/ci.yml`. The main suite runs there twice, on PostgreSQL 17 and on 18. CI uses throwaway credentials only.
 
 ## What the specs cover
 
