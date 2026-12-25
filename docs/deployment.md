@@ -44,7 +44,7 @@ To see the production image without TLS on your own computer, set `FEATUREGATE_F
 
 ## Railway
 
-The [public demo](https://featuregate-demo.up.railway.app) runs on Railway as three services: the `postgres` template, and `web` and `worker` from this repository's `Dockerfile`. Railway builds the last stage of the file, which is the production image.
+The [public demo](https://featuregate.kisahkitadigital.com) has Cloudflare in front and runs on Railway as three services: the `postgres` template, and `web` and `worker` from this repository's `Dockerfile`. Railway builds the last stage of the file, which is the production image.
 
 | Setting | `web` | `worker` |
 | --- | --- | --- |
@@ -58,13 +58,28 @@ The [public demo](https://featuregate-demo.up.railway.app) runs on Railway as th
 | `PORT` | `3000` |
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}`, which uses the private network |
 | `SECRET_KEY_BASE`, `FEATUREGATE_API_KEY_PEPPER` | two different values from `openssl rand -hex 64` |
-| `FEATUREGATE_HOST` | the public domain, written out. `RAILWAY_PUBLIC_DOMAIN` kept the old name after we renamed the domain, and every request got a 403. |
+| `FEATUREGATE_HOST` | the public domain, written out. `RAILWAY_PUBLIC_DOMAIN` kept the old name after we renamed the domain, and every request got a 403. Other addresses, such as the one Railway generates, are refused. |
 | `FEATUREGATE_CLIENT_IP_HEADER` | `X-Real-IP` |
 | `FEATUREGATE_SEED_DEMO`, `DEMO_PASSWORD` | only for a demo |
 
 Set the variables before the first deployment, because the demo workspace is loaded only while the database is being created. Deploy `web` first and `worker` when `web` is healthy, so the tables exist. Later deployments can go out together as long as migrations only add to the schema.
 
 Railway replaces `X-Real-IP`, so visitors can't choose the address they are counted under. We sent requests without a key, each claiming a different address, and the limit still applied after 60.
+
+### Cloudflare in front
+
+Cloudflare answers visitors and passes each request on. The application, the worker and the database stay on Railway, because they have to keep running and Cloudflare Workers don't run a Rails server.
+
+1. Add the domain to `web` in Railway. It names a `CNAME` and a `TXT` record.
+2. Create both records in Cloudflare with the proxy off ("DNS only"), and wait until Railway has issued the certificate.
+3. Set `FEATUREGATE_HOST` to the domain.
+4. Turn the proxy on for the `CNAME` record. The SSL/TLS mode of the zone has to be Full.
+
+Leave `FEATUREGATE_CLIENT_IP_HEADER` at `X-Real-IP`. On 25 December 2026 Railway put the visitor's own address there for requests that came through Cloudflare, and ignored made-up `X-Real-IP`, `X-Forwarded-For` and `CF-Connecting-IP` headers, also on requests that went around Cloudflare. Check this again if you change the setup.
+
+Pages carry `Cache-Control: no-transform`, so Cloudflare doesn't mask the email addresses in member lists or add scripts of its own. Keep Bot Fight Mode off for the domain: it can challenge servers that ask for flags, and an SDK can't answer a challenge.
+
+### Cost and backups
 
 Railway bills memory and CPU by use. With almost no visitors, the three services used about 600 MB of memory and 2% of one CPU core on 25 December 2026. At that day's prices this comes to 6 to 7 US dollars a month. Give `web` and `worker` a memory limit, and set a usage limit for the workspace. Backups aren't part of this setup: turn them on for the PostgreSQL volume before you keep anything there that you can't lose.
 

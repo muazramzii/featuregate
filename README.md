@@ -4,7 +4,7 @@ FeatureGate is a self-hosted service for feature flags and controlled releases, 
 
 ![Production overview with open reviews and evaluation traffic](docs/screenshots/01-dashboard.png)
 
-A public demo runs at [featuregate-demo.up.railway.app](https://featuregate-demo.up.railway.app). Sign up there and you get an empty workspace of your own. For the filled demo workspace in the pictures below, go straight to the [quick start](#quick-start): one command starts everything on your computer.
+A public demo runs at [featuregate.kisahkitadigital.com](https://featuregate.kisahkitadigital.com). Sign up there and you get an empty workspace of your own. For the filled demo workspace in the pictures below, go straight to the [quick start](#quick-start): one command starts everything on your computer.
 
 ## Contents
 
@@ -528,7 +528,7 @@ The suite covers the evaluator, database constraints, concurrent edits, permissi
 
 | Check | Result |
 | --- | --- |
-| Main suite | 296 examples, 0 failures |
+| Main suite | 297 examples, 0 failures |
 | Ruby SDK | 37 tests and 5 against a running server, 0 failures |
 | TypeScript SDK | 39 tests, 4 of them against a running server, 0 failures |
 | Production image | 19 checks passed, including a restored backup |
@@ -540,7 +540,7 @@ GitHub Actions runs all of these on each push. Dates, details and a benchmark wi
 
 `compose.production.yaml` runs the production image, a worker and PostgreSQL on one host behind your TLS proxy. A host for static sites or short-lived functions isn't enough, because the web process and the worker have to keep running. With the demo workspace and little traffic, the three containers together used about 480 MB of memory.
 
-The [public demo](https://featuregate-demo.up.railway.app) runs the same image on Railway, as a web service, a worker and a PostgreSQL service. It sends no email, so password resets don't work there. Its data is made up, and it has no backups, so don't keep anything there that you need.
+The [public demo](https://featuregate.kisahkitadigital.com) runs the same image on Railway, as a web service, a worker and a PostgreSQL service, with Cloudflare in front. It sends no email, so password resets don't work there. Its data is made up, and it has no backups, so don't keep anything there that you need.
 
 [docs/deployment.md](docs/deployment.md) covers both setups, settings, secrets, migrations, backup and restore, rollback and monitoring.
 

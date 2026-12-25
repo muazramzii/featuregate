@@ -39,7 +39,7 @@ From 23 December 2026, on a Windows 11 laptop with Docker Desktop.
 
 | Check | Result |
 | --- | --- |
-| `bin/test` | 296 examples, 0 failures, about 3 minutes with 7 processes |
+| `bin/test` | 297 examples, 0 failures, about 3 minutes with 7 processes |
 | `rubocop` | 227 files, no offenses |
 | `brakeman` | 0 warnings, 0 errors |
 | `bundler-audit`, `importmap audit`, `npm audit` | No known vulnerable packages on that day |
