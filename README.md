@@ -4,7 +4,7 @@ FeatureGate is a self-hosted service for feature flags and controlled releases, 
 
 ![Production overview with open reviews and evaluation traffic](docs/screenshots/01-dashboard.png)
 
-A public demo runs at [featuregate.kisahkitadigital.com](https://featuregate.kisahkitadigital.com). Sign up there and you get an empty workspace of your own. For the filled demo workspace in the pictures below, go straight to the [quick start](#quick-start): one command starts everything on your computer.
+A public demo runs at [featuregate.kisahkitadigital.com](https://featuregate.kisahkitadigital.com). Its sign-in page lists six [demo accounts](#demo-accounts), each with a button that signs you in to the workspace in the pictures below. You can also sign up and get an empty workspace of your own. To run everything on your computer, go to the [quick start](#quick-start).
 
 ## Contents
 
@@ -336,7 +336,7 @@ Open http://localhost:3000 when the `web` service is healthy. The first start bu
 
 ### Demo accounts
 
-They exist in development only. All of them use the password `meranti-demo-only`.
+The sign-in page lists them, with a button for each. On your computer they all use the password `meranti-demo-only`. The public demo has another password, shown on its sign-in page.
 
 | Email | Role | Good for trying |
 | --- | --- | --- |
@@ -549,7 +549,7 @@ GitHub Actions runs all of these on each push. Dates, details and a benchmark wi
 
 `compose.production.yaml` runs the production image, a worker and PostgreSQL on one host behind your TLS proxy. A host for static sites or short-lived functions isn't enough, because the web process and the worker have to keep running. With the demo workspace and little traffic, the three containers together used about 480 MB of memory.
 
-The [public demo](https://featuregate.kisahkitadigital.com) runs the same image on Railway, as a web service, a worker and a PostgreSQL service, with Cloudflare in front. It sends no email, so password resets don't work there. Its data is made up, and it has no backups, so don't keep anything there that you need.
+The [public demo](https://featuregate.kisahkitadigital.com) runs the same image on Railway, as a web service, a worker and a PostgreSQL service, with Cloudflare in front. It sends no email, so password resets don't work there. Its data is made up and shared by all visitors, who see each other's changes. Members, projects and settings of the demo workspace are locked there, and so are the names and passwords of its accounts. It has no backups, so don't keep anything there that you need.
 
 [docs/deployment.md](docs/deployment.md) covers both setups, settings, secrets, migrations, backup and restore, rollback and monitoring.
 

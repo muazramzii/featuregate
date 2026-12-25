@@ -57,7 +57,7 @@ A key can read evaluations and send telemetry and results for one environment. I
 | --- | --- |
 | Evaluations, events and results per key | 6,000 requests a minute (`FEATUREGATE_API_RATE_LIMIT`) |
 | API requests without a well-formed key, per address | 60 a minute |
-| Sign-in | 20 a minute per address, 10 in 5 minutes per account |
+| Sign-in | 20 a minute per address, 10 in 5 minutes per account (not counted per account for the accounts of a [public demo](deployment.md#public-demo)) |
 | Sign-up, per address | 20 an hour |
 | Password reset, per address | 10 in 15 minutes |
 | Invitation links, per address | 30 in 5 minutes |

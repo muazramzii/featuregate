@@ -12,7 +12,7 @@ require "fileutils"
 
 BASE_URL = ENV.fetch("SCREENSHOT_URL", "http://localhost:3000")
 OUTPUT = ENV.fetch("SCREENSHOT_DIR", File.expand_path("../docs/screenshots", __dir__))
-PASSWORD = ENV.fetch("DEMO_PASSWORD") { File.read(File.expand_path("../db/seeds/demo_workspace.rb", __dir__))[/DEVELOPMENT_PASSWORD = "([^"]+)"/, 1] }
+PASSWORD = ENV.fetch("DEMO_PASSWORD") { File.read(File.expand_path("../app/models/demo.rb", __dir__))[/DEVELOPMENT_PASSWORD = "([^"]+)"/, 1] }
 DESKTOP = [ 1440, 900 ].freeze
 PHONE = [ 390, 844 ].freeze
 SHOP = [ 640, 300 ].freeze

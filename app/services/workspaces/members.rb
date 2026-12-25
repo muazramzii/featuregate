@@ -41,6 +41,8 @@ module Workspaces
 
     # Single use: the row lock means two simultaneous accepts cannot both win.
     def self.accept!(token:, user:)
+      raise DomainError::InvalidState, "This demo account is shared. Sign in with an account of your own to accept." if Demo.shared?(user)
+
       Invitation.transaction do
         invitation = Invitation.lock.find_by(token_digest: Invitation.digest(token))
         raise DomainError::InvalidState, "This invitation is no longer valid. Ask for a new one." unless invitation&.usable?

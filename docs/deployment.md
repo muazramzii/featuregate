@@ -38,9 +38,24 @@ To see the production image without TLS on your own computer, set `FEATUREGATE_F
 | `MAIL_FROM` | `no-reply@featuregate.example` | Sender |
 | `SOLID_QUEUE_IN_PUMA` | off | Runs jobs inside the web process, for very small installations |
 | `FEATUREGATE_SEED_DEMO`, `DEMO_PASSWORD` | off | Demo workspace |
+| `FEATUREGATE_PUBLIC_DEMO` | off | `1` shows the demo accounts and `DEMO_PASSWORD` to everyone on the sign-in page. See [public demo](#public-demo). |
 | `DEBIAN_MIRROR` | `deb.debian.org` | Mirror used while building the image |
 
 `JOB_CONCURRENCY`, `DB_POOL`, `RAILS_LOG_LEVEL`, `SOLID_QUEUE_IN_PUMA` and the demo variables aren't passed on by `compose.production.yaml`. Add them there if you need them.
+
+## Public demo
+
+With `FEATUREGATE_PUBLIC_DEMO=1`, the sign-in page lists the six demo accounts, their password and a button for each that signs in. Only use a `DEMO_PASSWORD` that you use nowhere else. The server doesn't start without one.
+
+Visitors share these accounts, so the application refuses what would lock others out:
+
+- The name and password of a demo account can't be changed, and wrong passwords don't lock it.
+- Members, projects, workspace settings and the audit purge are locked in the demo workspace, for every role.
+- Demo accounts can't create workspaces or accept invitations.
+
+Everything else works, so visitors do change flags, segments, rollouts and API keys, and see each other's changes. Nothing resets them. To start over, load the demo data into an empty database.
+
+An account is only listed while `DEMO_PASSWORD` opens it. If you change the variable later, the accounts keep their old password and disappear from the page.
 
 ## Railway
 
@@ -60,7 +75,7 @@ The [public demo](https://featuregate.kisahkitadigital.com) has Cloudflare in fr
 | `SECRET_KEY_BASE`, `FEATUREGATE_API_KEY_PEPPER` | two different values from `openssl rand -hex 64` |
 | `FEATUREGATE_HOST` | the public domain, written out. `RAILWAY_PUBLIC_DOMAIN` kept the old name after we renamed the domain, and every request got a 403. Other addresses, such as the one Railway generates, are refused. |
 | `FEATUREGATE_CLIENT_IP_HEADER` | `X-Real-IP` |
-| `FEATUREGATE_SEED_DEMO`, `DEMO_PASSWORD` | only for a demo |
+| `FEATUREGATE_SEED_DEMO`, `DEMO_PASSWORD`, `FEATUREGATE_PUBLIC_DEMO` | only for a demo |
 
 Set the variables before the first deployment, because the demo workspace is loaded only while the database is being created. Deploy `web` first and `worker` when `web` is healthy, so the tables exist. Later deployments can go out together as long as migrations only add to the schema.
 

@@ -8,15 +8,13 @@ require "active_support/testing/time_helpers"
 class DemoWorkspace
   include ActiveSupport::Testing::TimeHelpers
 
-  SLUG = "meranti-labs"
-  DEVELOPMENT_PASSWORD = "meranti-demo-only"
   PEOPLE = {
     "owner" => [ "Aisyah Rahman", "aisyah" ], "admin" => [ "Daniel Tan", "daniel" ], "developer" => [ "Priya Nair", "priya" ],
     "qa" => [ "Hafiz Osman", "hafiz" ], "release_manager" => [ "Mei Lin Wong", "meilin" ], "viewer" => [ "Tom Becker", "tom" ]
   }.freeze
 
   def call
-    return puts("The Meranti Labs demo workspace already exists.") if Organization.exists?(slug: SLUG)
+    return puts("The Meranti Labs demo workspace already exists.") if Organization.exists?(slug: Demo::SLUG)
 
     @now = Time.current.change(usec: 0)
     ActiveRecord::Base.transaction do
@@ -28,9 +26,11 @@ class DemoWorkspace
       record_traffic
       # Nobody has to hear about a rollout that stopped before this workspace existed.
       OutboxEvent.where(event_type: "rollout_plan.stopped").update_all(processed_at: @now)
+      # Last, because a public demo refuses changes to projects and members from here on.
+      @organization.update!(settings: @organization.settings.merge("demo" => true))
     end
     Outbox.drain(limit: 500)
-    puts "Demo workspace ready. Sign in as #{email('aisyah')} or any other demo account; the README lists them."
+    puts "Demo workspace ready. Sign in as #{email('aisyah')} or any other demo account. The sign-in page and the README list them."
   ensure
     travel_back
   end
@@ -39,18 +39,11 @@ class DemoWorkspace
 
   def at(ago, &) = travel_to(@now - ago, &)
 
-  def email(name) = "#{name}@meranti.example"
-
-  def password
-    return ENV.fetch("DEMO_PASSWORD") if Rails.env.production?
-
-    ENV.fetch("DEMO_PASSWORD", DEVELOPMENT_PASSWORD)
-  end
+  def email(name) = "#{name}@#{Demo::EMAIL_DOMAIN}"
 
   def create_people_and_projects
-    users = PEOPLE.transform_values { |name, account| User.create!(name: name, email: email(account), password: password) }
+    users = PEOPLE.transform_values { |name, account| User.create!(name: name, email: email(account), password: Demo.password) }
     @organization = Workspaces::Create.call(user: users["owner"], name: "Meranti Labs", project_name: "Storefront")
-    @organization.update!(settings: @organization.settings.merge("demo" => true))
     @members = users.to_h do |role, user|
       [ role, @organization.memberships.find_or_create_by!(user: user) { |membership| membership.role = role } ]
     end

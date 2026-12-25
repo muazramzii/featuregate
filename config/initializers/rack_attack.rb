@@ -24,7 +24,9 @@ class Rack::Attack
   throttle("sign-in/email", limit: 10, period: 5.minutes) do |request|
     if request.post? && request.path == "/sign-in"
       user = request.params["user"]
-      Digest::SHA256.hexdigest(user["email"].to_s.strip.downcase) if user.is_a?(Hash)
+      # Visitors of a public demo sign in to the same few accounts.
+      shared = user.is_a?(Hash) && Demo.public? && Demo.address?(user["email"])
+      Digest::SHA256.hexdigest(user["email"].to_s.strip.downcase) if user.is_a?(Hash) && !shared
     end
   end
   throttle("sign-up/ip", limit: 20, period: 1.hour) { |request| request.ip if request.post? && request.path == "/sign-up" }

@@ -5,7 +5,7 @@
     <div class="panel-head"><h2>Workspace</h2></div>
     <div class="panel-body grid gap-4">
       <%= problem_list @organization.errors.full_messages %>
-      <% unless editable %><p class="text-ink-2">Only an owner can change these.</p><% end %>
+      <% unless editable %><p class="text-ink-2"><%= Demo.locks?(@organization, :manage_workspace) ? "Nobody can change these here, because every visitor shares this demo." : "Only an owner can change these." %></p><% end %>
       <div class="max-w-md"><%= form.label :name, class: "label" %><%= form.text_field :name, class: "input", required: true, maxlength: 120, disabled: !editable %></div>
       <div class="grid gap-4 sm:grid-cols-3">
         <% { audit_retention_days: [ "Keep the audit log for", "Older events can be purged by an owner. Nothing is removed automatically." ],

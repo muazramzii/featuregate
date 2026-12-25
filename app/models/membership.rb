@@ -9,5 +9,5 @@ class Membership < ApplicationRecord
 
   def owner? = role == "owner"
 
-  def can?(capability) = Permissions.allow?(role, capability)
+  def can?(capability) = Permissions.allow?(role, capability) && !Demo.locks?(organization, capability)
 end

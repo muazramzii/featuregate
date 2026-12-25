@@ -1,0 +1,19 @@
+<section class="panel mt-6" aria-labelledby="demo_accounts">
+  <div class="panel-head"><h2 id="demo_accounts">Try a demo account</h2></div>
+  <div class="panel-body border-b border-line text-ink-2">
+    <p>All of them use the password <code class="select-all font-mono font-semibold text-ink"><%= Demo.password %></code></p>
+    <p class="mt-1">The company and its data are made up.<% if Demo.public? %> Every visitor shares these accounts, so don't enter anything private.<% end %></p>
+  </div>
+  <ul class="rows">
+    <% memberships.each do |membership| %>
+      <li class="flex items-center gap-3 px-4 py-3">
+        <div class="min-w-0 grow">
+          <p><span class="font-semibold"><%= membership.user.name %></span>, <%= Permissions.label(membership.role) %></p>
+          <p class="select-all break-all text-ink-2"><%= membership.user.email %></p>
+          <p class="text-ink-3"><%= Demo::ROLES.fetch(membership.role) %></p>
+        </div>
+        <%= button_to "Sign in", user_session_path, params: { user: { email: membership.user.email, password: Demo.password } }, class: "btn", "aria-label": "Sign in as #{membership.user.name}" %>
+      </li>
+    <% end %>
+  </ul>
+</section>

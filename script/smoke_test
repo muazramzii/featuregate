@@ -42,6 +42,7 @@ check "styles are compiled" "$(status "$url$asset")" 200
 check "demo data is not loaded" "$(sql 'SELECT count(*) FROM users')" 0
 
 runner -e FEATUREGATE_SEED_DEMO=1 -e DEMO_PASSWORD="$(openssl rand -hex 16)" web ./bin/rails db:seed >/dev/null || fail "seeds"
+check "demo accounts are not advertised" "$(curl -s -H "Host: $FEATUREGATE_HOST" "$url/sign-in" | grep -c 'demo account')" 0
 token="$(runner web ./bin/rails runner 'environment = Environment.joins(:project).find_by!(key: "staging", projects: { key: "storefront" }); puts Workspaces::ApiKeys.new(environment.organization.memberships.owners.first).issue!(environment: environment, name: "Smoke test", scopes: ApiKey::SCOPES).last' | tr -d '\r' | tail -1)"
 evaluate() { curl -s -H "Host: $FEATUREGATE_HOST" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' "$@" "$url/api/v1/evaluate"; }
 check "evaluates a flag" "$(evaluate -d '{"flag_key":"saved-carts","context":{"targeting_key":"a"},"default":false}' | grep -oE '"value":(true|false)')" '"value":true'

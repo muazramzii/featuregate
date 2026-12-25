@@ -37,6 +37,13 @@ module FeatureGate
     # invitation tokens.
     config.action_mailer.logger = nil
 
+    # Shows the demo accounts and their password to everyone who opens the sign-in
+    # page. See the Demo module for what it locks in return.
+    config.x.public_demo = ENV["FEATUREGATE_PUBLIC_DEMO"] == "1"
+    if config.x.public_demo && Rails.env.production? && ENV["DEMO_PASSWORD"].blank?
+      raise KeyError, "DEMO_PASSWORD must be set with FEATUREGATE_PUBLIC_DEMO"
+    end
+
     config.x.api_rate_limit = Integer(ENV.fetch("FEATUREGATE_API_RATE_LIMIT", 6000))
 
     # Devise finishes setting up Warden when the routes load. Rails loads them

@@ -1,9 +1,10 @@
 <h1 class="mb-4"><%= page_title "Your profile" %></h1>
+<% shared = Demo.shared?(current_user) %>
 <%= form_with model: current_user, url: profile_path, class: "grid gap-4" do |form| %>
   <%= problem_list current_user.errors.full_messages %>
   <div>
     <%= form.label :name, "Your name", class: "label" %>
-    <%= form.text_field :name, class: "input", autocomplete: "name", required: true, maxlength: 120 %>
+    <%= form.text_field :name, class: "input", autocomplete: "name", required: true, maxlength: 120, disabled: shared %>
   </div>
   <div>
     <span class="label">Email</span>
@@ -15,6 +16,9 @@
   </div>
   <%= form.submit "Save profile", class: "btn btn-primary" %>
 <% end %>
+<% if shared %>
+<p class="mt-8 border-t border-line pt-6 text-ink-2">Every visitor shares this demo account, so its name and password can't be changed.</p>
+<% else %>
 <h2 class="mb-3 mt-8 border-t border-line pt-6">Change your password</h2>
 <%= form_with model: current_user, url: password_profile_path, class: "grid gap-4" do |form| %>
   <div>
@@ -23,5 +27,6 @@
   </div>
   <%= render "users/password_fields", form: form, label: "New password" %>
   <%= form.submit "Change password", class: "btn" %>
+<% end %>
 <% end %>
 <% content_for :below do %><p class="mt-4"><%= link_to "Back to your workspace", root_path, class: "link" %></p><% end %>
