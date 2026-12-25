@@ -29,7 +29,7 @@ RSpec.describe "Web security" do
     expect(policy).not_to include("unsafe-inline", "unsafe-eval", "http:", "*")
     nonce = policy[/script-src 'self' 'nonce-([^']+)'/, 1]
     expect(response.body.scan(/<script[^>]*>/)).to all(include(%(nonce="#{nonce}")))
-    { "X-Content-Type-Options" => "nosniff", "Referrer-Policy" => "same-origin", "Cache-Control" => "no-store", "X-Frame-Options" => "DENY" }.each do |name, value|
+    { "X-Content-Type-Options" => "nosniff", "Referrer-Policy" => "same-origin", "Cache-Control" => "no-store, no-transform", "X-Frame-Options" => "DENY" }.each do |name, value|
       expect(response.headers[name]).to eq(value)
     end
 
@@ -37,6 +37,17 @@ RSpec.describe "Web security" do
     sign_in owner
     get "#{base}/flags"
     expect(response.headers["Content-Security-Policy"]).not_to include(nonce)
+  end
+
+  it "asks proxies not to rewrite pages, signed in or not" do
+    [ "/sign-in", "/no-such-page" ].each do |path|
+      get path
+      expect(response.media_type).to eq("text/html")
+      expect(response.headers["Cache-Control"]).to end_with("no-transform")
+    end
+
+    get "/health/ready"
+    expect(response.headers["Cache-Control"]).not_to include("no-transform")
   end
 
   it "has no inline styles or event handlers that the policy would block" do
@@ -123,7 +134,7 @@ RSpec.describe "Web security" do
       sign_in owner
       post "#{base}/api-keys", params: { api_key: { name: "Web", scopes: %w[evaluate], expires_in: "90" } }
       expect(response).to have_http_status(:created)
-      expect(response.headers["Cache-Control"]).to eq("no-store")
+      expect(response.headers["Cache-Control"]).to eq("no-store, no-transform")
       token = response.body[/fgk_[a-z0-9]{12}_[A-Za-z0-9_-]{43}/]
       secret = token.split("_", 3).last
 
