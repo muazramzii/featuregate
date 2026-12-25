@@ -4,42 +4,323 @@ FeatureGate is a self-hosted service for feature flags and controlled releases, 
 
 ![Production overview with open reviews and evaluation traffic](docs/screenshots/01-dashboard.png)
 
+To try it, go straight to the [quick start](#quick-start). It takes one command and loads a demo workspace.
+
+## Contents
+
+- [The problem](#the-problem)
+- [Objectives](#objectives)
+- [Who it helps](#who-it-helps)
+- [Case study: a new checkout](#case-study-a-new-checkout)
+- [Modules](#modules): [accounts and workspaces](#accounts-and-workspaces), [flags](#flags), [releases](#releases), [insight](#insight), [integration](#integration), [themes and phones](#themes-and-phones)
+- [Quick start](#quick-start)
+- [Use it from an application](#use-it-from-an-application)
+- [Architecture](#architecture)
+- [How a production change travels](#how-a-production-change-travels)
+- [Stable percentages](#stable-percentages)
+- [Data model](#data-model)
+- [Security](#security)
+- [Tests](#tests)
+- [Deployment](#deployment)
+- [Design decisions](#design-decisions)
+- [Limitations](#limitations)
+- [Roadmap](#roadmap)
+- [Documentation](#documentation)
+
 ## The problem
 
 Deploying code and releasing a feature are often the same event. A bad release then means a rollback of everything that shipped with it, and nobody can say who changed what for whom.
 
-FeatureGate separates the two:
+FeatureGate separates the two. Code ships switched off, and the application asks FeatureGate which variation a customer gets. From then on, who sees the feature is a setting that people can raise, review and take back.
 
-- **Code ships switched off.** The application asks FeatureGate which variation a customer gets.
-- **Releases grow in steps.** 10%, then 50%, then everyone, and a customer who has the feature keeps it.
-- **A bad release stops itself.** If the new code fails more often than the old, the rollout stops before the next step.
-- **Production has two pairs of eyes.** One person proposes, another approves exactly that configuration.
-- **There is a way out.** A kill switch turns a flag off for the next request, and any earlier version can be brought back.
+## Objectives
 
-## Features
+| Objective | How FeatureGate meets it | How that is checked |
+| --- | --- | --- |
+| Release a feature without deploying | The application asks for the flag's value on each request | API tests against the published description, and two SDKs tested against a running server |
+| Let few customers meet a fault first | Rollouts in up to ten steps. A customer who has the feature keeps it. | 10,000 customers followed through a rollout, none lost it |
+| Stop a bad release without waiting for a person | The automatic brake compares failure rates about every 30 seconds | CI breaks a feature on purpose and waits for its rollout to stop |
+| Keep one person from changing production alone | A second person approves exactly the configuration that goes live | The database refuses self-approval, tested with SQL that goes around the application |
+| Take a feature back at once | A kill switch, and rollback to any earlier version | The next request gets the off variation, 10 times out of 10 |
+| Know who changed what, when and why | Versions and audit events that can't be edited | Database triggers refuse updates and deletes, and tests try both |
+| Never take an application down with it | The SDKs return the default from your code when FeatureGate is slow or away | Measured with a server that refuses connections and one that never answers |
 
-| Area | What works |
+## Who it helps
+
+| Who | The trouble without it | What they do with FeatureGate |
+| --- | --- | --- |
+| Developers | Unfinished work waits in long-lived branches, or goes live with the next deploy | Merge it switched off, try it in staging, then propose it for production |
+| Testers | Seeing a feature as one kind of customer means building that customer | Type in a sample customer and read which rule decides, and why |
+| Release managers | A release is all or nothing | See the exact difference, approve it, raise it from 10% to 50% to everyone, or stop it |
+| Whoever is on call | Undoing a feature means deploying again under pressure | Press the kill switch, with the release manager role, and write down why |
+| Support | "Why does this customer see something else?" is a question for a developer | Look up what production serves and what changed last, with a read-only account |
+| Owners | Nobody remembers who agreed to a change | Filter the audit log by person, area and date |
+| Customers | Everyone gets the fault at the same time | Most of them never meet it |
+
+A small application with one developer may not need any of this. A setting in its own configuration is simpler. FeatureGate starts to pay off when several people release to the same customers.
+
+## Case study: a new checkout
+
+Meranti Labs, its people and its traffic are made up. They are the demo workspace that comes with the project. The software, the pictures and the measurements below are real, and you can repeat them.
+
+### The situation
+
+Meranti Labs runs a web shop. Its checkout has three steps, and the team has built one that fits on a single page. If the new page loses orders, the shop loses money every minute, so nobody wants to switch every customer on the same evening. They also don't want to keep the finished code in a branch until they feel brave enough.
+
+### What the team does
+
+1. **Ship it switched off.** Priya, a developer, creates the flag `new-checkout`. It is off in every environment. The shop's code asks for it and gets `false`, so the deploy changes nothing for customers.
+2. **Let the staff go first.** Priya adds a rule for the segment *Internal staff* and proposes it for production. Mei Lin, the release manager, reads the difference and approves it.
+3. **Raise it in steps.** Priya plans 10%, 50% and 100% with an automatic brake. Mei Lin approves the plan as a whole. At 10%, the new page fails in 1.1% of its results and the old one in 1.2%, so the rollout may go on.
+
+   ![A rollout in three steps with the failure rates of both variations](docs/screenshots/04-rollout.png)
+
+4. **Get stopped by the brake.** Another feature, `address-autofill`, goes less well. It fails in 17.5% of 120 results while the old form fails in 1.1% of 1,080. The brake holds it at 10%, and nine out of ten customers never meet the fault.
+5. **Pull the plug.** A holiday banner covers the cart button on small phones. No error rate shows that, a person does. Mei Lin presses the kill switch and writes down the reason.
+6. **Look back.** Every change above is in the audit log, with who made it, when, and the reason they gave.
+
+The shop itself only asks for values. This is the sample application from [`examples/checkout`](examples/checkout/README.md) with two customers in a button test. Each of them keeps the same button on every visit:
+
+| Customer 1 gets the current button | Customer 6 gets the green one |
 | --- | --- |
-| Flags | Boolean, text, number and JSON flags with immutable variations, tags, owners, archive and restore |
-| Environments | Development, staging and production per project, each with its own configuration and keys |
-| Targeting | Ordered rules with typed conditions, reusable versioned segments, percentage splits, a tester that explains each decision |
-| Releases | Change requests with exact differences, second-person approval, copying from staging to production, scheduled or manual rollout steps |
-| Safety | Automatic brake for rollouts, kill switch with a mandatory reason, rollback as a new version, stale changes refused with HTTP 409 |
-| API and SDKs | Single and batch evaluation, deduplicated telemetry and results, Ruby and TypeScript server SDKs, OpenAPI description |
-| Insight | Evaluations per hour, variation and reason, configuration changes marked on a flag's chart, flags that may be finished, searchable audit log |
-| Workspaces | Six roles, invitations, several workspaces per account, scoped and rotatable API keys |
-| Interface | Light and dark themes, phone layout, keyboard operation, live updates of open pages |
+| ![Sample shop with a white Place order button](docs/screenshots/30-shop-current-button.png) | ![Sample shop with a green Place order button](docs/screenshots/31-shop-green-button.png) |
 
-## Screenshots
+### Results
 
-These are captures of the running application with the demo workspace. Its people, flags and traffic are made up, and the charts say so. `script/screenshots.rb` takes them.
+Measured on 25 December 2026 on a laptop with the development setup. The last row is from 23 December and used the production image.
 
-| | |
+| Question | Result |
 | --- | --- |
-| ![List of feature flags with their state in every environment](docs/screenshots/02-flags.png) Flags and their state in each environment | ![Targeting rules with a tested sample context](docs/screenshots/03-targeting.png) Targeting, with a tested context |
-| ![Rollout plan with three steps, the first one done](docs/screenshots/04-rollout.png) A rollout in three steps | ![Production change request with its exact differences](docs/screenshots/05-approval.png) Approving a production change |
-| ![Analytics for the production environment](docs/screenshots/06-analytics.png) Analytics | ![Audit log with filters](docs/screenshots/07-audit.png) Audit log |
-| ![A flag in the dark theme](docs/screenshots/08-dark-mode.png) Dark theme | <img src="docs/screenshots/09-mobile.png" alt="A flag on a phone" width="260"> Phone layout |
+| Does anyone lose the feature while it grows? | No. Of 10,000 customers, 1,042 had it at 10%, 5,006 at 50% and all at 100%. None lost it in between. |
+| Does the split match the plan? | 1,000 customers asked for a 50 / 25 / 25 split and got 49.4 / 25.4 / 25.2 |
+| How fast is the kill switch? | The very next request got the off variation, 10 times out of 10. From the switch to that answer took 112 ms in the middle and 310 ms at worst. |
+| How fast is the brake? | It put everyone back 55 seconds after a made-up shop started to fail for 20% of the customers with the new feature |
+| What if FeatureGate is down? | The Ruby SDK returned the default from the code every time, after at most 80 ms when the connection was refused and 1,003 ms when the server never answered |
+| How much can it answer? | 241 evaluations a second with four web processes, half of them within 27 ms and 95% within 56 ms |
+
+To repeat them:
+
+```sh
+docker compose exec web bin/rails runner script/case_study.rb   # customers, kill switch, outage
+docker compose exec web bin/rails db:seed:replant               # reset to the demo data
+```
+
+The second command deletes everything else you created in the development database.
+
+The split and the brake have their own scripts in [`examples/checkout`](examples/checkout/README.md), and the benchmark is described in [docs/testing.md](docs/testing.md#benchmark).
+
+### What building it taught
+
+- **A brake that checks all day needs a stricter rule.** The first version asked for 3 standard errors, the usual choice for a single comparison. In a simulation it stopped far too many healthy rollouts, because it compares thousands of times a day. The rule now asks for 5. The price is that small increases take longer to notice.
+- **Counting can cost more than answering.** Each evaluation used to wait until its counter was on the disk. Letting only the counters skip that wait raised throughput from 159 to 241 requests a second.
+
+### What it doesn't prove
+
+No company has used FeatureGate for a real release yet. The traffic is simulated, the numbers come from one laptop, and the brake sees only what an application reports. How it behaves with your traffic is something you have to measure.
+
+## Modules
+
+Every picture below is a capture of the running application with the demo workspace, taken by `script/screenshots.rb`. The charts say that their traffic is simulated.
+
+What a person may do depends on the role in the workspace. The dashboard shows only the actions that are allowed, and the server checks each one again.
+
+| | Owner | Admin | Developer | QA | Release manager | Viewer |
+| --- | --- | --- | --- | --- | --- | --- |
+| See everything except secrets | Yes | Yes | Yes | Yes | Yes | Yes |
+| Create flags and segments | Yes | Yes | Yes | | | |
+| Change staging | Yes | Yes | Yes | Yes | | |
+| Propose a production change | Yes | Yes | Yes | | Yes | |
+| Approve someone else's, use the kill switch | Yes | | | | Yes | |
+| Projects, members and API keys | Yes | Yes | | | | |
+| Workspace settings | Yes | | | | | |
+
+### Accounts and workspaces
+
+#### Sign-in, sign-up and profile
+
+| Sign in | Create an account | Your profile |
+| --- | --- | --- |
+| ![Sign-in form](docs/screenshots/12-sign-in.png) | ![Sign-up form](docs/screenshots/13-sign-up.png) | ![Profile with name, theme and password](docs/screenshots/29-profile.png) |
+
+Whoever signs up creates a workspace and becomes its owner. One account can belong to several workspaces with a different role in each. Passwords have at least 12 characters, and ten wrong ones lock the account for 15 minutes. The profile holds the name, the theme and the password.
+
+#### Projects
+
+![Two projects with their environments](docs/screenshots/14-projects.png)
+
+A project is one application, for example a web shop or a mobile backend. It comes with development, staging and production, and each environment has its own configuration and its own keys. A project can be archived only when no flag is on in production.
+
+#### Members
+
+![Members of the workspace with their roles](docs/screenshots/26-members.png)
+
+Owners and admins invite people by email address and choose their role. An invitation works once, for that address only, and ends after seven days. A workspace always keeps at least one owner.
+
+#### Settings
+
+![Workspace settings and the table of permissions](docs/screenshots/27-settings.png)
+
+An owner decides how long the audit log and the evaluation counts are kept, and after how many days a flag counts as stale. The table of permissions on this page is the one the application checks against.
+
+### Flags
+
+#### Overview
+
+The picture at the top of this page. It shows what is on in production, what waits for a decision, how many evaluations arrived, which flags may be finished, and the latest changes.
+
+#### Flag list
+
+![List of feature flags with their state in every environment](docs/screenshots/02-flags.png)
+
+All flags of a project with their state in each environment, what they serve by default, their owner and the last change. The list can be filtered by text, state, lifecycle, type and tag.
+
+#### Creating a flag
+
+![Form for a new flag](docs/screenshots/15-new-flag.png)
+
+A flag is boolean, text, a number or JSON. It gets a key for the code, an owner, tags and a lifecycle: temporary, permanent or deprecated. The key and the type can't be changed later, because running applications depend on them. A new flag is off everywhere.
+
+#### Flag page
+
+![Overview of one flag in production](docs/screenshots/16-flag.png)
+
+What the flag serves here, in words and as a bar, next to its state in the other environments. The page says whether the last change has reached the API and the open dashboards, and it has the code to copy for Ruby and TypeScript. If someone else changes the flag, the open page updates itself.
+
+#### Targeting
+
+![Targeting rules with a tested sample context](docs/screenshots/03-targeting.png)
+
+Rules are checked from top to bottom, and the first one whose conditions all match decides. Conditions compare what your application sends, such as a plan, a country or a version number, by type. Everyone else gets the default: one variation, or a percentage split.
+
+The tester on the right takes a sample customer and shows the value, the reason and each rule that did or didn't match. It works on what is on the page, saved or not, and counts nothing. In development and staging a saved change is live immediately. In production it becomes a request.
+
+#### Variations
+
+![The three variations of a text flag](docs/screenshots/17-variations.png)
+
+The values a flag can serve. A variation's key and value can't be edited, so an old version always means what it meant. One that is still served somewhere can't be removed.
+
+#### History
+
+![Versions of a flag in production](docs/screenshots/18-history.png)
+
+Every change is a new version with its author, reason and exact difference. A rollback copies an earlier version into a new one, so nothing disappears from the history. In production, a rollback goes through review as well.
+
+#### Segments
+
+![List of segments](docs/screenshots/21-segments.png)
+
+A segment is a named group that several flags can use, such as beta testers.
+
+![A segment, the flags that use it and its versions](docs/screenshots/22-segment.png)
+
+Each rule remembers the version of the segment it was set up with. Editing a segment changes no live flag. Here, `search-ranking` still uses version 1, and someone has to pick version 2 in its targeting, with review in production.
+
+### Releases
+
+#### Release list
+
+![Releases that need a decision](docs/screenshots/23-releases.png)
+
+Production changes and rollouts that need a decision, are in progress, or are closed. The number in the menu counts the first group.
+
+#### Reviewing a change
+
+![Production change request with its exact differences](docs/screenshots/05-approval.png)
+
+A request holds a frozen copy of the proposed configuration with a checksum. The reviewer sees the exact difference and can test the proposal with a sample customer. The person who asked can't approve. If the flag changes in the meantime, the request is out of date and can't be applied.
+
+#### Copying from staging to production
+
+![The differences between staging and production, each with a checkbox](docs/screenshots/11-copy-to-production.png)
+
+What was tested in staging doesn't have to be typed in again. **Copy to Production** lists every difference between the two environments. You tick what should go along, for example the new rule but not the one for test accounts, and the result becomes a change request that a second person approves. The request links to the exact staging version it came from.
+
+Two things never travel by accident. Turning the flag on or off, and removing a rule that only production has, are listed but not ticked. Production also keeps its own salt, so customers inside a percentage stay on the side they are on. The rules are in [docs/workflows.md](docs/workflows.md#copying-between-environments).
+
+#### Planning a rollout
+
+![Form for a rollout with three steps and an automatic brake](docs/screenshots/24-plan-rollout.png)
+
+A plan raises one variation in up to ten steps. A step with a time runs by itself, and one without a time waits for a person. In production, a second person approves the whole plan once. While it runs, its page shows each step, what is served now and the failure rates, as in the [case study](#what-the-team-does).
+
+#### Automatic brake
+
+![A rollout that the automatic brake stopped, with the failure rates of both variations](docs/screenshots/10-automatic-brake.png)
+
+Your application reports whether the code behind a variation worked. The SDK counts and sends the totals in the background:
+
+```ruby
+served = client.evaluate("new-checkout", default: false, context: context)
+begin
+  served.value ? pay_with_new_checkout : pay_with_old_checkout
+  client.record("new-checkout", served, ok: true)
+rescue PaymentError
+  client.record("new-checkout", served, ok: false)
+  raise
+end
+```
+
+FeatureGate compares the two variations about every 30 seconds and before each step. When the new one fails clearly more often, the rollout holds its percentage or puts everyone back, whichever the plan says. The people who planned and approved it get an email if mail is configured.
+
+To watch it happen, run a made-up shop whose new feature fails for 20% of its customers. It takes about a minute:
+
+```sh
+docker compose exec web bin/rails demo:key
+docker compose exec -e FEATUREGATE_API_KEY=... web ruby examples/checkout/brake.rb
+```
+
+The brake is built to be sure, not quick. In a simulation with 100 results per 30 seconds, it usually needed 2 to 6 minutes to stop a feature that fails 20% instead of 1% of the time. Of 203 healthy rollouts per setting, it stopped at most 1 by accident. With little traffic it needs much longer. The rule and all measurements are in [docs/workflows.md](docs/workflows.md#automatic-brake) and [docs/testing.md](docs/testing.md#how-well-the-brake-works).
+
+#### Kill switch
+
+![Kill switch dialog that asks what went wrong](docs/screenshots/20-kill-switch.png)
+
+The only production change without a second person. An owner or release manager writes down what went wrong, and the flag is off for the next request. Open requests and rollouts for it are closed in the same transaction. Turning it on again needs a review.
+
+### Insight
+
+#### Analytics
+
+![Analytics for the production environment](docs/screenshots/06-analytics.png)
+
+How often applications ask, which flags they ask for, which reasons the answers had, and how long the server took, for 24 hours, 7 days or 30 days. FeatureGate keeps totals only. It never stores who asked or what was sent about them.
+
+#### Analytics of one flag
+
+![Evaluations of one flag with a line where its configuration changed](docs/screenshots/19-flag-analytics.png)
+
+The same for a single flag, with the share of each variation. A dashed line marks the moment its configuration changed, so a jump in the numbers can be matched to a change.
+
+#### Audit log
+
+![Audit log with filters](docs/screenshots/07-audit.png)
+
+Every change in the workspace, by person, area and date, with its reason and what was different before. The application can't edit an entry. An owner can purge entries older than the retention period, and the purge is recorded too.
+
+### Integration
+
+#### API keys
+
+![API keys of the production environment](docs/screenshots/25-api-keys.png)
+
+A key belongs to one environment and can evaluate flags, send results, or both. It is shown once, and the database keeps only a keyed digest. Rotating creates a new key and can leave the old one working for a while, so services can be updated one after another. Revoking takes effect on the next request.
+
+#### Documentation in the dashboard
+
+![The page about how evaluation works](docs/screenshots/28-documentation.png)
+
+Quickstart, API, SDKs, how a value is chosen, and troubleshooting, next to the flags they are about.
+
+The API, both SDKs and the sample shop are described under [Use it from an application](#use-it-from-an-application).
+
+### Themes and phones
+
+| Dark theme | Phone |
+| --- | --- |
+| ![A flag in the dark theme](docs/screenshots/08-dark-mode.png) | <img src="docs/screenshots/09-mobile.png" alt="A flag on a phone" width="260"> |
+
+The dashboard follows the system's theme or the one chosen in the profile. The browser tests also use it by keyboard, measure the contrast in both themes and check the layout on a phone.
 
 ## Quick start
 
@@ -105,43 +386,17 @@ await client.boolean("new-checkout", { targeting_key: "customer-42" }, false);
 
 An SDK call never raises because FeatureGate is slow or down. It waits at most one second including one retry, then returns the default you passed. Both SDKs are for servers: a key can evaluate every flag in its environment, so it doesn't belong in a web page or mobile app. They pass the same [contract cases](sdk/contract/cases.json) and aren't published to a package registry.
 
-[`examples/checkout`](examples/checkout/README.md) is a small shop page and two scripts that use them. The full API is described in [docs/api/openapi.yaml](docs/api/openapi.yaml).
+[`examples/checkout`](examples/checkout/README.md) is a small shop page and two scripts that use them.
 
-## From staging to production
+| Endpoint | What it does |
+| --- | --- |
+| `POST /api/v1/evaluate` | Value of one flag for one customer, with the reason and the version |
+| `POST /api/v1/evaluate/batch` | Up to 100 flags for one customer in one request |
+| `POST /api/v1/outcomes` | Totals of what worked and what failed per variation, for the automatic brake |
+| `POST /api/v1/events` | Evaluations the server couldn't see, such as those answered from an SDK's cache |
+| `GET /health/live`, `GET /health/ready` | Whether the process runs, and whether it can reach the database |
 
-![The differences between staging and production, each with a checkbox](docs/screenshots/11-copy-to-production.png)
-
-What was tested in staging doesn't have to be typed in again. **Copy to Production** lists every difference between the two environments. You tick what should go along, for example the new rule but not the one for test accounts, and the result becomes a change request that a second person approves. The request links to the exact staging version it came from.
-
-Two things never travel by accident. Turning the flag on or off, and removing a rule that only production has, are listed but not ticked. Production also keeps its own salt, so customers inside a percentage stay on the side they are on. The rules are in [docs/workflows.md](docs/workflows.md#copying-between-environments).
-
-## Automatic brake
-
-![A rollout that the automatic brake stopped, with the failure rates of both variations](docs/screenshots/10-automatic-brake.png)
-
-Your application reports whether the code behind a variation worked. The SDK counts and sends the totals in the background:
-
-```ruby
-served = client.evaluate("new-checkout", default: false, context: context)
-begin
-  served.value ? pay_with_new_checkout : pay_with_old_checkout
-  client.record("new-checkout", served, ok: true)
-rescue PaymentError
-  client.record("new-checkout", served, ok: false)
-  raise
-end
-```
-
-FeatureGate compares the two variations about every 30 seconds and before each step. When the new one fails clearly more often, the rollout holds its percentage or puts everyone back, whichever the plan says. The people who planned and approved it get an email if mail is configured.
-
-To watch it happen, run a made-up shop whose new feature fails for 20% of its customers. It takes about a minute:
-
-```sh
-docker compose exec web bin/rails demo:key
-docker compose exec -e FEATUREGATE_API_KEY=... web ruby examples/checkout/brake.rb
-```
-
-The brake is built to be sure, not quick. In a simulation with 100 results per 30 seconds, it usually needed 2 to 6 minutes to stop a feature that fails 20% instead of 1% of the time. Of 203 healthy rollouts per setting, it stopped at most 1 by accident. With little traffic it needs much longer. The rule and all measurements are in [docs/workflows.md](docs/workflows.md#automatic-brake) and [docs/testing.md](docs/testing.md#how-well-the-brake-works).
+Requests, answers, errors and limits are described in [docs/api/openapi.yaml](docs/api/openapi.yaml).
 
 ## Architecture
 
@@ -169,6 +424,16 @@ flowchart LR
   worker -- live updates --> db
   db -- Solid Cable --> web
 ```
+
+| Part | Built with |
+| --- | --- |
+| Application | Ruby 3.4, Rails 8.1 |
+| Database | PostgreSQL 17 |
+| Interface | Server-rendered pages, Turbo, Stimulus, Tailwind CSS 4 |
+| Sign-in and permissions | Devise, Pundit |
+| Jobs, cache and live updates | Solid Queue, Solid Cache, Solid Cable |
+| Tests | RSpec, Capybara with a real Chromium |
+| Delivery | Docker, GitHub Actions |
 
 One Rails application, one database, two processes. Jobs, cache and live updates use PostgreSQL too, so there is no Redis to run. Controllers stay thin: services hold the transactions, policies the permissions, and one evaluator serves the API, the dashboard tester and the tests. More in [docs/architecture.md](docs/architecture.md).
 
@@ -259,11 +524,21 @@ docker compose exec web bundle exec rubocop
 docker compose exec web bundle exec brakeman
 ```
 
-The suite covers the evaluator, database constraints, concurrent edits, permissions for every role, tenant isolation, the API contract, and the main workflows in a real browser in both themes and on a phone. Results, SDK tests and a benchmark with its limits are in [docs/testing.md](docs/testing.md).
+The suite covers the evaluator, database constraints, concurrent edits, permissions for every role, tenant isolation, the API contract, and the main workflows in a real browser in both themes and on a phone.
+
+| Check | Result |
+| --- | --- |
+| Main suite | 292 examples, 0 failures |
+| Ruby SDK | 37 tests and 5 against a running server, 0 failures |
+| TypeScript SDK | 39 tests, 4 of them against a running server, 0 failures |
+| Production image | 19 checks passed, including a restored backup |
+| RuboCop, Brakeman, dependency audits | No offenses, no warnings, no known vulnerable packages on the day of the run |
+
+GitHub Actions runs all of these on each push. Dates, details and a benchmark with its limits are in [docs/testing.md](docs/testing.md).
 
 ## Deployment
 
-`compose.production.yaml` runs the production image, a worker and PostgreSQL on one host behind your TLS proxy. [docs/deployment.md](docs/deployment.md) covers settings, secrets, migrations, backup and restore, rollback and monitoring.
+`compose.production.yaml` runs the production image, a worker and PostgreSQL on one host behind your TLS proxy. A host for static sites or short-lived functions isn't enough, because the web process and the worker have to keep running. With the demo workspace and little traffic, the three containers together used about 480 MB of memory. [docs/deployment.md](docs/deployment.md) covers settings, secrets, migrations, backup and restore, rollback and monitoring.
 
 ## Design decisions
 
@@ -280,6 +555,7 @@ The suite covers the evaluator, database constraints, concurrent edits, permissi
 
 ## Limitations
 
+- No public instance is running, and no company has used it for a real release yet.
 - The automatic brake knows only what your application reports. It doesn't watch latency or revenue, and it stops watching once the last step has run.
 - SDKs ask the server for each evaluation. There is no streaming and no local rule evaluation. An optional last-known cache can serve an older value while the API can't be reached.
 - The SDKs send results only when your code records them, and no evaluation events. The events endpoint is there for applications that want it.
