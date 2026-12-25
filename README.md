@@ -398,6 +398,15 @@ An SDK call never raises because FeatureGate is slow or down. It waits at most o
 
 Requests, answers, errors and limits are described in [docs/api/openapi.yaml](docs/api/openapi.yaml).
 
+To read that description and try each endpoint in a browser, start Swagger UI on your computer. It needs Node 20 or later, but not Docker:
+
+```sh
+npm --prefix docs/api/explorer ci
+npm --prefix docs/api/explorer start
+```
+
+Open http://localhost:4100, pick the public demo or your local FeatureGate under **Servers**, and paste a key under **Authorize**. The key stays in the page until you reload it and goes only to the server you picked. The page answers on your own computer only.
+
 ## Architecture
 
 ```mermaid

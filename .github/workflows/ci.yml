@@ -42,6 +42,8 @@ jobs:
       - run: bin/importmap audit
       - run: npm audit --package-lock-only
         working-directory: sdk/typescript
+      - run: npm audit --package-lock-only
+        working-directory: docs/api/explorer
 
   test:
     runs-on: ubuntu-24.04
@@ -103,6 +105,8 @@ jobs:
       - run: ruby -w sdk/ruby/test/integration_test.rb
       - run: npm test
         working-directory: sdk/typescript
+      - run: npm ci && npm test
+        working-directory: docs/api/explorer
       - run: ruby examples/checkout/rollout.rb 100
       - run: ruby examples/checkout/brake.rb
       - run: cat log/worker.log

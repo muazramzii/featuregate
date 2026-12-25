@@ -8,6 +8,8 @@ info:
     Evaluation contexts are used for the decision and then dropped. They are not stored or logged.
     Flags, segments and releases are managed in the dashboard. There is no management API in this version.
 servers:
+  - url: https://featuregate.kisahkitadigital.com
+    description: Public demo
   - url: http://localhost:3000
     description: Local development
 security:
