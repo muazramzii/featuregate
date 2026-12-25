@@ -66,7 +66,7 @@ Set the variables before the first deployment, because the demo workspace is loa
 
 Railway replaces `X-Real-IP`, so visitors can't choose the address they are counted under. We sent requests without a key, each claiming a different address, and the limit still applied after 60.
 
-Railway bills memory and CPU by use. On the first day the three services used about 520 MB of memory together. Give `web` and `worker` a memory limit, and set a usage limit for the workspace. Backups aren't part of this setup: turn them on for the PostgreSQL volume before you keep anything there that you can't lose.
+Railway bills memory and CPU by use. With almost no visitors, the three services used about 600 MB of memory and 2% of one CPU core on 25 December 2026. At that day's prices this comes to 6 to 7 US dollars a month. Give `web` and `worker` a memory limit, and set a usage limit for the workspace. Backups aren't part of this setup: turn them on for the PostgreSQL volume before you keep anything there that you can't lose.
 
 ## Secrets
 
