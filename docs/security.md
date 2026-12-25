@@ -65,7 +65,7 @@ A key can read evaluations and send telemetry and results for one environment. I
 | Batch | 100 flags, 500 events, 500 results |
 | Context | 50 attributes, 1 KB per text |
 
-Behind a proxy, make sure it sets `X-Forwarded-For` itself, or every visitor counts as one address.
+Behind a proxy, make sure it sets `X-Forwarded-For` itself, or every visitor counts as one address. The `Forwarded` header is ignored, because most proxies pass it on as the visitor sent it. Platforms that use a header of their own need `FEATUREGATE_CLIENT_IP_HEADER`, described in [deployment.md](deployment.md#settings).
 
 ## Audit log
 

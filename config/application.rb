@@ -28,7 +28,7 @@ module FeatureGate
 
     # Keyed-digest pepper for API secrets. Kept outside the database so that a
     # database leak alone cannot be used to test guessed keys.
-    config.x.api_key_pepper = ENV.fetch("FEATUREGATE_API_KEY_PEPPER") do
+    config.x.api_key_pepper = ENV["FEATUREGATE_API_KEY_PEPPER"].presence || begin
       raise KeyError, "FEATUREGATE_API_KEY_PEPPER must be set in production" if Rails.env.production?
 
       "development-only-pepper"
